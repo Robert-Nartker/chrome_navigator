@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Poster: Hands-Free Web Browsing with Agentic AI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  /* 48 x 36 inches, landscape. Sizes in points (72 pt = 1 inch). Body text is readable from about 2 m. */
+  @page { size: 48in 36in; margin: 0; }
+  :root {
+    --ink: #0d0d18; --muted: #4d4f62; --line: #e2e1ec; --bg: #f5f5f9; --card: #fff;
+    --accent: #5b3fd6; --grad: linear-gradient(100deg, #4f46e5 0%, #8b2fd9 55%, #0277b8 100%);
+    --display: "Bricolage Grotesque", Inter, sans-serif; --body: Inter, sans-serif; --mono: "JetBrains Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { width: 48in; height: 36in; overflow: hidden; background: var(--bg); color: var(--ink); font: 400 31pt/1.42 var(--body); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .grad { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+  /* Header: the site's dark aurora */
+  header {
+    position: relative; overflow: hidden; height: 7.6in; padding: 0.85in 1.1in 0.8in; color: #fff;
+    display: grid; grid-template-columns: auto 1fr auto; gap: 0.75in; align-items: center;
+    background:
+      radial-gradient(40% 120% at 8% 0%, rgba(79,70,229,.85), transparent 70%),
+      radial-gradient(35% 110% at 70% 0%, rgba(14,165,233,.45), transparent 70%),
+      radial-gradient(40% 120% at 95% 110%, rgba(162,28,175,.6), transparent 70%),
+      #07070f;
+  }
+  header .logo { width: 3.4in; height: 3.4in; filter: drop-shadow(0 18pt 40pt rgba(91,70,255,.55)); }
+  header h1 { margin: 0; font: 800 108pt/0.98 var(--display); letter-spacing: -0.035em; }
+  header h1 .grad { background-image: linear-gradient(100deg, #a5b4fc 0%, #d8b4fe 45%, #7dd3fc 100%); }
+  header .sub { margin: 0.28in 0 0; font: 500 36pt/1.3 var(--body); color: rgba(255,255,255,.86); max-width: 26in; }
+  header .who { margin: 0.25in 0 0; font: 500 26pt/1.3 var(--mono); color: rgba(255,255,255,.62); }
+  .qr { background: #fff; border-radius: 0.35in; padding: 0.32in 0.32in 0.24in; width: 4.6in; text-align: center; color: var(--ink); box-shadow: 0 20pt 50pt rgba(0,0,0,.45); }
+  .qr img { width: 100%; display: block; }
+  .qr p { margin: 0.18in 0 0; font: 600 19pt/1.25 var(--body); }
+  .qr small { display: block; font: 500 16pt/1.3 var(--mono); color: var(--muted); margin-top: 4pt; }
+
+  main { display: grid; grid-template-columns: 1fr 1.08fr 1.08fr 0.94fr; gap: 0.6in; padding: 0.7in 1.1in 0; height: calc(36in - 7.6in - 1.35in); }
+  .col { display: flex; flex-direction: column; gap: 0.5in; min-height: 0; }
+  .card { background: var(--card); border-radius: 0.4in; padding: 0.55in 0.6in; box-shadow: 0 2pt 4pt rgba(20,10,60,.04), 0 18pt 40pt -20pt rgba(30,20,90,.22); border: 1pt solid var(--line); }
+  .card.grow { flex: 1; }
+  h2 { margin: 0 0 0.3in; font: 750 62pt/1.02 var(--display); letter-spacing: -0.03em; }
+  h3 { margin: 0 0 10pt; font: 700 35pt/1.15 var(--display); letter-spacing: -0.015em; }
+  .kicker { margin: 0 0 8pt; font: 600 25pt/1 var(--body); color: var(--accent); }
+  p { margin: 0 0 0.2in; }
+  p:last-child { margin-bottom: 0; }
+  .muted { color: var(--muted); }
+  strong { font-weight: 650; }
+
+  /* What you can say */
+  .says { display: flex; flex-wrap: wrap; gap: 12pt; margin-top: 0.15in; }
+  .says span { font: 500 28pt/1 var(--body); padding: 16pt 22pt; border-radius: 14pt; background: #f1effc; border: 1pt solid #e1dcfa; }
+  .says span.ai { background: linear-gradient(135deg, #5b5bf0, #8b2fd9); color: #fff; border-color: transparent; }
+  figure { margin: 0; }
+  figure img { width: 100%; display: block; border-radius: 0.22in; border: 1.5pt solid #c9c2f5; }
+  figcaption { font-size: 24pt; color: var(--muted); margin-top: 10pt; line-height: 1.35; }
+
+  /* Pipeline */
+  .pipe { list-style: none; margin: 0.2in 0 0; padding: 0; display: grid; gap: 0.3in; counter-reset: s; }
+  .pipe li { position: relative; display: grid; grid-template-columns: 0.75in 1fr; gap: 0.25in; align-items: start; }
+  .pipe li:not(:last-child)::after { content: ""; position: absolute; left: 0.355in; top: 0.8in; bottom: -0.3in; width: 3pt; background: linear-gradient(#8b5cf6, #c4b5fd); }
+  .pipe .n { display: grid; place-items: center; width: 0.75in; height: 0.75in; border-radius: 0.2in; background: linear-gradient(135deg, #5b5bf0, #9333ea); color: #fff; font: 700 26pt/1 var(--mono); }
+  .pipe b { display: block; font: 700 33pt/1.2 var(--display); }
+  .pipe span { display: block; font-size: 27pt; line-height: 1.38; color: var(--muted); }
+  .tag { display: inline-block; font: 600 21pt/1 var(--mono); padding: 7pt 11pt; border-radius: 99pt; margin: 6pt 6pt 0 0; background: #ecfdf3; color: #166534; }
+  .tag.ai { background: #f3e8ff; color: #6b21a8; }
+  .point { display: grid; grid-template-columns: 1.7fr 1fr; gap: 0.3in; margin-top: 0.2in; }
+  .flagpage { align-self: center; font-size: 26pt; line-height: 1.75; padding: 0.22in; border-radius: 0.2in; background: #12121c; color: #c9cadb; }
+  .flagpage a { color: #8ab4ff; }
+  .flagpage b { display: inline-grid; place-items: center; min-width: 30pt; height: 26pt; padding: 0 5pt; margin-left: 4pt; font: 700 16pt/1 var(--mono); color: #fff; background: #d0186f; border-radius: 6pt; vertical-align: 2pt; }
+  .g9 { display: grid; grid-template-columns: repeat(3, 1fr); aspect-ratio: 1; border: 3pt solid #6d5dfc; border-radius: 0.18in; overflow: hidden; }
+  .g9 span { display: grid; place-items: center; font: 700 30pt/1 var(--display); color: #4f3fe0; border: 1.5pt dashed rgba(109,93,252,.45); }
+  .g9 .hit { background: rgba(109,93,252,.25); }
+
+  /* Results */
+  .finding { padding: 0.35in 0.4in; border-radius: 0.28in; background: #12102e; color: #fff; margin: 0.1in 0 0.3in; }
+  .finding p { font: 600 33pt/1.3 var(--body); margin: 0; }
+  .finding .grad { background-image: linear-gradient(100deg, #c4b5fd, #f5d0fe 60%, #7dd3fc); }
+  table { width: 100%; border-collapse: collapse; font-size: 27pt; margin: 0.12in 0 0.1in; }
+  th, td { padding: 12pt 10pt; text-align: right; border-bottom: 1pt solid var(--line); }
+  th:first-child, td:first-child { text-align: left; }
+  th { font: 600 21pt/1.25 var(--body); color: var(--muted); }
+  td strong { color: var(--accent); }
+  .note { font-size: 22pt; color: var(--muted); line-height: 1.35; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 0.25in; margin-top: 0.2in; }
+  .stat { padding: 0.25in 0.3in; border-radius: 0.22in; background: #f6f5fd; border: 1pt solid #e6e2fb; }
+  .stat .big { font: 800 62pt/1 var(--display); letter-spacing: -0.03em; }
+  .stat .lbl { font-size: 23pt; line-height: 1.32; color: var(--muted); margin-top: 6pt; }
+
+  /* Lists */
+  ul.ticks { list-style: none; margin: 0.1in 0 0; padding: 0; display: grid; gap: 0.16in; }
+  ul.ticks li { position: relative; padding-left: 0.55in; font-size: 28pt; line-height: 1.36; }
+  ul.ticks li::before { content: ""; position: absolute; left: 0; top: 5pt; width: 0.34in; height: 0.34in; border-radius: 50%; background: rgba(109,93,252,.18); }
+  ul.ticks li::after { content: ""; position: absolute; left: 0.12in; top: 10pt; width: 7pt; height: 14pt; border: solid #4f3fe0; border-width: 0 3.5pt 3.5pt 0; transform: rotate(45deg); }
+  .plans { display: grid; grid-template-columns: 1fr 1fr; gap: 0.22in; margin-top: 0.12in; }
+  .plan { padding: 0.3in 0.32in; border-radius: 0.22in; border: 1pt solid var(--line); background: #fafafe; font-size: 25pt; line-height: 1.35; }
+  .plan.pro { background: radial-gradient(120% 100% at 100% 0%, #5b46e8, #2a1b78 55%, #0d0b22); color: #fff; border: 0; }
+  .plan b { display: block; font: 700 31pt/1.1 var(--display); margin-bottom: 6pt; }
+  .plan .price { font: 800 46pt/1 var(--display); margin: 4pt 0 8pt; }
+  ul.next { margin: 0.1in 0 0; padding-left: 0.5in; font-size: 28pt; line-height: 1.38; }
+  ul.next li { margin-bottom: 0.18in; }
+
+  footer { height: 1.35in; padding: 0 1.1in; display: flex; align-items: center; justify-content: space-between; font: 500 22pt/1 var(--mono); color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <img class="logo" src="../brand/logo-options/c-talking-pointer.svg" alt="">
+  <div>
+    <h1>Hands-Free Web Browsing<br>with <span class="grad">Agentic AI</span></h1>
+    <p class="sub">Navi, a Chrome extension you run by voice: built first for people who can't use a mouse or see the screen.</p>
+    <p class="who">Robert Nartker · BDAA AI Fundamentals track · Autumn 2026</p>
+  </div>
+  <div class="qr">
+    <img src="qr.svg" alt="QR code for chrome-navigator.vercel.app">
+    <p>Watch the demo, try it yourself</p>
+    <small>chrome-navigator.vercel.app</small>
+  </div>
+</header>
+
+<main>
+  <!-- 1. Why and what -->
+  <div class="col">
+    <section class="card">
+      <p class="kicker">The problem</p>
+      <h2>The web assumes a mouse and a pair of eyes.</h2>
+      <p>For people with motor impairments, and for people who are blind or have low vision, everyday browsing is slow: tab through every link, listen to a page from the top, or dictate into tools built for typing, not for doing.</p>
+      <p><strong>Goal:</strong> say what you want in plain words. Navi does it, says what it did, and after a one-time setup never needs a click.</p>
+    </section>
+    <section class="card grow">
+      <p class="kicker">What you can say</p>
+      <h3>Talk to it like a person</h3>
+      <div class="says">
+        <span>“open YouTube”</span><span>“scroll down a little”</span><span>“show numbers”</span><span>“click 12”</span><span>“list the headings”</span><span>“read this section”</span><span>“pause the video”</span><span>“next tab”</span>
+        <span class="ai">“what's this article about?”</span><span class="ai">“reply to Sarah saying I'll be late”</span>
+      </div>
+      <figure style="margin-top:0.35in">
+        <img src="../../site/media/demo-poster.jpg" alt="Navi in Chrome: number flags on every link of a Wikipedia article, and the side panel">
+        <figcaption>“Click 77”: every link gets a number, so anything can be clicked by voice. Navi's side panel is on the right.</figcaption>
+      </figure>
+    </section>
+  </div>
+
+  <!-- 2. How it works -->
+  <div class="col">
+    <section class="card grow">
+      <p class="kicker">How it works</p>
+      <h2>Instant first. <span class="grad">Smart when needed.</span></h2>
+      <ol class="pipe">
+        <li><span class="n">1</span><div><b>You talk</b><span>Awake, everything said is a command; after two quiet minutes Navi sleeps until “wake up”. Or hold Ctrl+Space for one command.</span></div></li>
+        <li><span class="n">2</span><div><b>Speech becomes words, on the computer</b><span>NVIDIA Parakeet, Whisper or Chrome's on-device recognizer. A speech detector (Silero VAD) cuts each phrase. Audio never leaves the machine.</span><em class="tag">local</em></div></li>
+        <li><span class="n">3</span><div><b>Known commands run at once</b><span>A rule-based parser knows dozens of commands and the ways they're commonly misheard.</span><em class="tag">median 33 ms · no AI · no network</em></div></li>
+        <li><span class="n">4</span><div><b>A router sorts the rest</b><span>A small fast model decides: a known command in other words, a real request, or background talk to ignore.</span><em class="tag ai">LLM, reasoning off</em></div></li>
+        <li><span class="n">5</span><div><b>An agent does the task</b><span>Tool use in the user's own browser: click, type, navigate, read, switch tabs. It sees the names of buttons and links, not the page's text, unless the request needs it.</span><em class="tag ai">GPT or Claude, or Gemini Nano on-device</em></div></li>
+        <li><span class="n">6</span><div><b>It says what it did</b><span>Spoken replies in an on-device neural voice (Kokoro), and a caption on the page.</span><em class="tag">local</em></div></li>
+      </ol>
+      <h3 style="margin-top:0.35in">Pointing without a mouse</h3>
+      <div class="point">
+        <div class="flagpage">It is mainly <a>nocturnal<b>12</b></a> and spends most of its time in <a>trees<b>13</b></a>, feeding on <a>bamboo<b>14</b></a>.</div>
+        <div class="g9"><span>1</span><span>2</span><span>3</span><span>4</span><span class="hit">5</span><span>6</span><span>7</span><span>8</span><span>9</span></div>
+      </div>
+      <p class="note" style="margin-top:10pt">Number flags on everything clickable, and a 3×3 grid you zoom with numbers for icons, maps and canvas apps.</p>
+    </section>
+  </div>
+
+  <!-- 3. Results -->
+  <div class="col">
+    <section class="card grow">
+      <p class="kicker">Results: measured, not guessed</p>
+      <h2>What breaks voice control?</h2>
+      <div class="finding"><p>Mostly the microphone. A Bluetooth headset records at <span class="grad">phone-call quality</span>, and short commands suffer most.</p></div>
+      <h3>Real people saying single words</h3>
+      <table>
+        <thead><tr><th>Exactly right (520 recordings)</th><th>Own mic</th><th>Headset</th><th>Headset + noise</th></tr></thead>
+        <tbody>
+          <tr><td>Parakeet TDT 0.6B</td><td>79%</td><td>62%</td><td>38%</td></tr>
+          <tr><td>Whisper small</td><td><strong>86%</strong></td><td><strong>78%</strong></td><td><strong>57%</strong></td></tr>
+        </tbody>
+      </table>
+      <h3 style="margin-top:0.25in">Full commands, end to end</h3>
+      <table>
+        <thead><tr><th>Command ran correctly</th><th>Clean</th><th>Headset</th><th>Headset + noise</th></tr></thead>
+        <tbody>
+          <tr><td>Parakeet</td><td>90%</td><td>85%</td><td>55%</td></tr>
+          <tr><td>Whisper small</td><td>89%</td><td><strong>86%</strong></td><td><strong>62%</strong></td></tr>
+        </tbody>
+      </table>
+      <p class="note">Full commands: 80 phrases × 8 synthetic voices (Kokoro), 640 clips per condition. Single words: Google Speech Commands. All through simulated Bluetooth audio (8 kHz CVSD) and 10 dB room noise, cut by Navi's own speech detector.</p>
+      <div class="stats">
+        <div class="stat"><div class="big grad">≤5%</div><div class="lbl">wrong commands in every end-to-end test: when unsure, Navi does nothing</div></div>
+        <div class="stat"><div class="big grad">4 → 0</div><div class="lbl">wrong actions on 30 real phrases from the usage log after tightening the AI router (3 runs each)</div></div>
+        <div class="stat"><div class="big grad">644</div><div class="lbl">automated tests: 503 unit, 141 in a real browser with fake speech</div></div>
+        <div class="stat"><div class="big grad">0</div><div class="lbl">noise clips (dishes, a tap, fans; 144) that started a command</div></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- 4. Trust and what's next -->
+  <div class="col">
+    <section class="card">
+      <p class="kicker">Private by design</p>
+      <h3>An always-on mic has to earn trust</h3>
+      <ul class="ticks">
+        <li>Speech is recognized on the computer; no cloud speech.</li>
+        <li>Off by default; asleep, nothing is acted on or kept.</li>
+        <li>The AI sees labels, not content; never passwords.</li>
+        <li>Page text is untrusted: instructions in it are never followed.</li>
+        <li>Asks before sending, buying or deleting.</li>
+      </ul>
+    </section>
+    <section class="card">
+      <p class="kicker">Free and Pro</p>
+      <div class="plans">
+        <div class="plan"><b>Free</b><div class="price">$0</div>AI on the computer (Gemini Nano). All built-in commands.</div>
+        <div class="plan pro"><b>Pro</b><div class="price">¢/hour</div>Your OpenAI or Anthropic key. Clicks, types, multi-step tasks.</div>
+      </div>
+    </section>
+    <section class="card grow">
+      <p class="kicker">Limitations and next steps</p>
+      <ul class="next">
+        <li><strong>Real rooms are harder than benchmarks.</strong> Through a Bluetooth headset in daily use, many commands still fail. A wired or built-in mic, and commands of a few words, help most.</li>
+        <li>Better hearing on headsets: biasing the recognizer toward commands without adding wrong ones.</li>
+        <li>Voice ID, so only its owner's voice is acted on.</li>
+        <li>A study with people who use assistive technology every day.</li>
+      </ul>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <span>Open source (MIT) · github.com/Robert-Nartker/chrome_navigator</span>
+  <span>chrome-navigator.vercel.app</span>
+</footer>
+</body>
+</html>
