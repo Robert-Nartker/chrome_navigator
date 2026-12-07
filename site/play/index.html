@@ -47,15 +47,15 @@
     .try .lede { margin: 0 0 12px; color: var(--muted); font-size: 14px; }
     .try h3 { margin: 11px 0 5px; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
     .try ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-    .try li { display: grid; gap: 1px; }
+    .try li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
     .try code {
       font: 500 13.5px/1.4 var(--mono); color: #fff; background: var(--card-2); border: 1px solid var(--line);
       padding: 5px 8px; border-radius: 8px; justify-self: start;
     }
-    .try li span { color: var(--muted); font-size: 12.5px; padding-left: 2px; }
+    .try li span { color: var(--muted); font-size: 12.5px; }
     .arrow { display: flex; align-items: center; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); font-weight: 600; font-size: 14px; }
     .arrow svg { flex: none; color: var(--accent); }
-    .arrow code { font-size: 12.5px; padding: 2px 6px; }
+    .arrow code { font-size: 12.5px; padding: 2px 6px; white-space: nowrap; }
     .get { display: flex; align-items: center; gap: 16px; margin-top: 14px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--line); }
     .get .qr { flex: none; width: 92px; height: 92px; padding: 6px; border-radius: 8px; background: #fff; }
     .get .qr img { width: 100%; height: 100%; }
@@ -101,7 +101,7 @@
     </main>
     <aside class="try" aria-labelledby="try-title">
       <h2 id="try-title">Type what you'd say</h2>
-      <p class="lede">In the gala's loud room, typing stands in for speaking. Same commands, same AI. No mouse needed.</p>
+      <p class="lede">The room is loud, so typing stands in for speaking. Same commands, same AI, no mouse.</p>
       <h3>No mouse</h3>
       <ul>
         <li><code>flags</code><span>numbers every clickable thing</span></li>
