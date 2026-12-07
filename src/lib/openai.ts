@@ -2,6 +2,7 @@
 // store:false keeps responses out of OpenAI's 30-day conversation storage; Navi keeps
 // the conversation itself and sends it back each step.
 
+import { outOfCreditMessage } from "./ai-errors";
 import type { Usage } from "./models";
 
 const RESPONSES_URL = "https://api.openai.com/v1/responses";
@@ -67,7 +68,8 @@ export async function createResponse(
   if (!res.ok) {
     const detail = ((await res.json().catch(() => null)) as { error?: { message?: string; code?: string } } | null)?.error;
     if (res.status === 401) throw new OpenAIError("OpenAI rejected the API key. Check it in Navi's settings.", 401);
-    if (detail?.code === "insufficient_quota") throw new OpenAIError("Your OpenAI account is out of credit.", 429);
+    const credit = res.status === 429 || detail?.code === "insufficient_quota" ? outOfCreditMessage(`${detail?.code ?? ""} ${detail?.message ?? ""}`) : null;
+    if (credit) throw new OpenAIError(credit, 429);
     throw new OpenAIError(`OpenAI error ${res.status}: ${detail?.message ?? res.statusText}`, res.status);
   }
   return (await res.json()) as OpenAIResponse;

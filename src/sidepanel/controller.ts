@@ -46,6 +46,7 @@ import { NANO_STATUS_TEXT, nanoStatusRemote } from "../lib/nano";
 import { bestMatch } from "../lib/match";
 import { loadMemory, memoryBlock } from "../lib/memory";
 import { type CommandMetric, type Hearing, hearingColumns, markLastMisheard, recordMetric } from "../lib/metrics";
+import { outOfCreditMessage } from "../lib/ai-errors";
 import { NO_USAGE, formatCost } from "../lib/models";
 import { type GridCommand, type Intent, parseBareNumber, parseCommand, parseExact, parseGridCommand } from "../lib/parser";
 import { type RecentCommand, routeUtterance } from "../lib/router";
@@ -430,7 +431,8 @@ export class Controller {
           this.turnMessage = `interrupted by the next command${done ? `, after: ${done}` : " before doing anything"}`;
         } else this.ui.log("info", "Cancelled.");
       } else {
-        const message = err instanceof Error ? err.message : String(err);
+        const raw = err instanceof Error ? err.message : String(err);
+        const message = outOfCreditMessage(raw) ?? raw;
         metric = { path: "error", ms: elapsed(), error: message };
         this.ui.log("error", message);
         // Errors are a sound by default; the full message is in the log (and spoken in spoken mode).
