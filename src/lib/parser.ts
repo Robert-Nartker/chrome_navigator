@@ -417,7 +417,7 @@ const RULES: Rule[] = [
   [/^(?:open )?(?:a )?new window$/, () => ({ type: "newWindow" })],
   [/^(?:move|put|send|pop|take|drag|open) (?:this |the |that )?(?:tab|page|site)?(?: out)? (?:in|into|to|in ?to) (?:a |its own )?(?:new|separate|own) window$|^pop (?:this |the )?(?:tab |page )?out$|^(?:open|put) (?:this|it) in (?:a )?new window$/, () => ({ type: "moveTab", to: "new" })],
   [/^(?:move|put|send|take|drag) (?:this |the |that )?(?:tab|page|site)? ?(?:in|into|to|over to|in ?to) (?:the |my )?(?:other|second|first|main|previous|last) window$/, () => ({ type: "moveTab", to: "other" })],
-  [/^close (?:all )?(?:the |of the )?other tabs$|^close everything else$/, () => ({ type: "closeOtherTabs" })],
+  [/^close (?:all )?(?:the |of the )?other tabs$|^close everything else$|^close (?:all|every|all the|all of the|everything|every tab)(?: tabs?)? (?:except|but|other than) (?:this|the current|the one i'?m on|mine)(?: one| tab| page)?$/, () => ({ type: "closeOtherTabs" })],
   [/^duplicate (?:this |the )?tab$/, () => ({ type: "duplicateTab" })],
   [/^(pin|unpin) (?:this |the )?tab$/, (m) => ({ type: "pinTab", pinned: m[1] === "pin" })],
   [/^(?:go to |switch to )?(?:the )?first tab$/, () => ({ type: "switchTab", index: 1 })],

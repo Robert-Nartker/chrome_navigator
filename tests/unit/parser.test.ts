@@ -462,3 +462,16 @@ describe("a request with a second instruction goes to the AI whole", () => {
     expect(parseCommand("scroll down a little more")).toMatchObject({ type: "scroll", direction: "down", amount: "small" });
   });
 });
+
+describe("closing the other tabs", () => {
+  it("understands the ways people say it", () => {
+    for (const said of [
+      "close the other tabs",
+      "close all tabs except this one",
+      "close all the tabs but this one",
+      "close every tab except this one",
+      "close everything except this tab",
+      "close all tabs other than the current one",
+    ]) expect(parseCommand(said), said).toEqual({ type: "closeOtherTabs" });
+  });
+});
