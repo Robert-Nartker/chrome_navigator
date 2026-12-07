@@ -523,3 +523,11 @@ describe("talk on TV or around the computer that has a command word in it", () =
     expect(parseCommand("keep scrolling")).toMatchObject({ type: "scroll", direction: "down" });
   });
 });
+
+describe("typos at a keyboard (the gala kiosk)", () => {
+  it("still run the built-in command", () => {
+    expect(parseCommand("click3")).toEqual({ type: "clickNumber", n: 3 });
+    expect(parseCommand("new conversaton")).toEqual({ type: "newThread" });
+    expect(parseCommand("new convo")).toEqual({ type: "newThread" });
+  });
+});

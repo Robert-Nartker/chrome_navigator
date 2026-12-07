@@ -317,7 +317,7 @@ const RULES: Rule[] = [
   [/^(?:turn (?:yourself |navi |the mic |the microphone )?off|turn off (?:navi|the mic|the microphone|listening)|(?:navi|mic|microphone) off|shut (?:yourself )?down)$/, () => ({ type: "turnOff" })],
 
   // Threads ("new thread about trip planning", "go back to the shopping thread", "previous thread")
-  [/^(?:start |open |make |create |begin )?(?:a )?(?:new|fresh|separate) (?:thread|conversation|chat)(?: (?:about|for|on|called|named) (.+))?$/, (m) => ({
+  [/^(?:start |open |make |create |begin )?(?:a )?(?:new|fresh|separate) (?:thread|conversation|convo|chat)(?: (?:about|for|on|called|named) (.+))?$/, (m) => ({
     type: "newThread",
     title: m[1] ? titleCase(m[1]) : undefined,
   })],
@@ -693,6 +693,8 @@ const CANONICAL = [
   "show flags", "hide flags", "show numbers", "hide numbers", "show grid", "hide grid", "go to sleep", "help", "where am i",
   "read this page", "zoom in", "zoom out", "reset zoom", "pause", "play", "mute", "unmute",
   "what tabs are open", "press enter", "escape", "describe the screen", "open settings", "start the tutorial",
+  // Typed with a typo ("new conversaton"): the reset between visitors at the gala kiosk.
+  "new conversation",
 ];
 
 /** Phrases matched by how they sound when nothing matched by spelling ("clothes tab", "go bag", "paws"). */
@@ -708,7 +710,7 @@ const SOUND_PHRASES = [
  */
 const STRAY_FIRST = /^(?:a|an|the|oh|ah|it'?s|he'?s|she'?s|that'?s)\s+/;
 /** Words Chrome sometimes runs together at the start of a command ("scrollup", "newtab"); never inside the user's own words. */
-const GLUED = /^(scroll|zoom|go|close|new|next|page)(up|down|in|out|back|forward|tab)\b/;
+const GLUED = /^(scroll|zoom|go|close|new|next|page|click)(up|down|in|out|back|forward|tab|\d+)\b/;
 /** Agreement noises, not "huh?" (which asks Navi to repeat). */
 const AGREEING = /^(?:uh|um|mm|mhm|m)[ -]?(?:huh|hmm|hm|mm)$/;
 
