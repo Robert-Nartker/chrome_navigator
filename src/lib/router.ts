@@ -24,7 +24,7 @@ const TIMEOUT_MS = 5000;
 export const BUILT_IN_COMMANDS = `scroll down / up / to the top / to the bottom (optionally "a little", "a lot"); page up / page down
 start scrolling (auto-scroll); stop scrolling; scroll faster; scroll slower
 go back; go back <n> pages; go forward; refresh; go home (site home page); next page (pagination)
-new tab; new window; close tab (the current one); close <site or title> tab; close other tabs; duplicate tab; pin tab; next tab; previous tab; first tab; last tab; switch back; reopen closed tab; switch to tab <n>; switch to <site or title>; what tabs are open
+new tab; new window; close tab (the current one); close <site or title> tab; close other tabs (also "close all tabs except this one"); duplicate tab; pin tab; next tab; previous tab; first tab; last tab; switch back; reopen closed tab; switch to tab <n>; switch to <site or title>; what tabs are open
 find <text> (on this page); find next; select all; undo; clear it; new line; delete that (what Navi just typed); delete the last word; delete the last <n> words; print
 what did you say; what did you hear (what the recognizer wrote down); that's not what I said (marks the last command misheard); talk louder; talk quieter; talk faster; talk slower; what time is it; what's the date
 open <site or URL> (opens it in a new tab); go to <site or URL> (in this tab); search for <query>; search <youtube|amazon|wikipedia|reddit|github|maps|spotify|images> for <query> (optionally "in a new tab"); search this site for <query>
@@ -34,8 +34,8 @@ type <text>; type <text> and press enter; press enter; escape
 pause; play; skip ahead <n> seconds; rewind <n> seconds; mute; unmute; full screen; exit full screen; speed up; slow down (a playing video, else Navi's voice); normal speed; volume up; volume down; volume <0-100>; restart the video
 zoom in; zoom out; reset zoom
 read this page; where am I; what can I say
-next heading / link / field / button / region; previous heading (and so on); first heading; last link; list the headings (links, fields, buttons, regions); go to the <name> heading / section / link / field / button; go to main content; read this section
-new thread (a separate conversation; optionally "new thread about <topic>"); switch to the <name> thread; previous thread; list threads; rename this thread to <name>
+next heading / link / field / button / region; previous heading (and so on); first heading; last link; list the headings (also "show headings"; links, fields, buttons, regions); go to the <name> heading / section / link / field / button; go to main content; read this section
+new thread (a separate conversation; also "new conversation", "clear chat"; optionally "new thread about <topic>"); switch to the <name> thread; previous thread; list threads; rename this thread to <name>
 pin Navi to this window (also "stay in this window"; Navi then works only there, even while the user uses another window); unpin Navi (also "follow me")
 move this tab to a new window; move this tab to the other window; open youtube in a new window
 wake up (wakes Navi)
@@ -43,7 +43,7 @@ stay awake / sleep when I'm quiet (whether Navi falls asleep on its own); start 
 open the panel; close the panel (Navi's side panel)
 how are the helpers doing (background agents the AI started); stop helpers; stop helper 2; stop everything (the command running now and all helpers); what does the helper want (a helper's question); option 2 / helper 2, option 1 / the first one (answer it); tell the helper <answer>; the answer is <answer>; cancel the question
 describe the screen (what's on it, for someone who can't see it); open settings (Navi's settings); start the tutorial (a spoken tour of Navi)
-go to sleep; wake up; turn off (stops listening until turned back on); turn on; stop`;
+go to sleep (also "go back to sleep"); wake up; turn off (stops listening until turned back on); turn on; stop`;
 
 /** One of the last few commands and what came of it: "ran", "AI task", "ignored", "failed", "cancelled". */
 export interface RecentCommand {

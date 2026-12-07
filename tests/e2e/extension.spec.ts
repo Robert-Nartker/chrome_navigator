@@ -227,6 +227,12 @@ test("reading a page with many articles (a feed, a product grid) reads them all;
   const story = await read();
   expect(story).toContain("Long story text.");
   expect(story).not.toContain("Home Sports Weather");
+  // A story kept outside any article, with two small article cards: the page, not the bigger card.
+  await site.evaluate(() => {
+    document.body.innerHTML = `<main><div class="story"><h1>Real story</h1><p>${"Story body. ".repeat(60)}</p></div>
+      <article><p>${"Card one text. ".repeat(10)}</p></article><article><p>Card two.</p></article></main>`;
+  });
+  expect(await read()).toContain("Story body.");
   // A blog post whose comments are articles inside it: the post and its comments.
   await site.evaluate(() => {
     document.body.innerHTML = `<nav>Blog menu</nav><article><h1>Post</h1><p>Post body.</p><section><article><p>A comment</p></article><article><p>Another comment</p></article></section></article>`;
@@ -242,7 +248,9 @@ test("an icon's own name (aria-label or title) inside a link or button names it 
       <button id="search"><svg aria-label="Search" width="16" height="16"><circle cx="8" cy="8" r="6"/></svg></button>
       <button id="hidden-label"><span aria-hidden="true" title="decoration"></span>Close</button>
       <a href="#menu" id="wrapped"><span aria-hidden="true"><i title="decoration"></i></span><i title="Menu"></i></a>
-      <a href="/wiki/Main_Page" id="logo"><img alt="" aria-hidden="true" width="20" height="20"><span><img alt="Wikipedia" width="20" height="10"><img alt="The Free Encyclopedia" width="20" height="5"></span></a>`;
+      <a href="/wiki/Main_Page" id="logo"><img alt="" aria-hidden="true" width="20" height="20"><span><img alt="Wikipedia" width="20" height="10"><img alt="The Free Encyclopedia" width="20" height="5"></span></a>
+      <a href="/" id="acme"><img alt="Acme" width="20" height="20" style="display:none"><img alt="Acme" width="20" height="20"></a>
+      <div role="button" tabindex="0" id="row" style="display:block;width:200px;height:24px"><button aria-label="Delete" style="width:20px;height:20px"></button></div>`;
     for (const el of document.querySelectorAll<HTMLElement>("a, button")) el.style.cssText = "display:inline-block;width:20px;height:20px";
   });
   const snap = await snapshotFromPanel(panel);
@@ -250,6 +258,10 @@ test("an icon's own name (aria-label or title) inside a link or button names it 
   // Wikipedia's logo: a decorative image first, then the wordmark and tagline images.
   expect(names).toEqual(expect.arrayContaining(["upvote", "Search", "Close", "Menu", "Wikipedia The Free Encyclopedia"]));
   expect(names).not.toContain("decoration");
+  // A hidden copy of an image doesn't repeat the name; a row isn't named after the button inside it.
+  expect(names).toContain("Acme");
+  expect(names).not.toContain("Acme Acme");
+  expect(names.filter((n) => n === "Delete")).toHaveLength(1);
 });
 
 test("see-through checkboxes over their own styled label are listed and clickable (Wikipedia's Main menu, custom checkboxes)", async ({ panel, site }) => {
@@ -262,13 +274,16 @@ test("see-through checkboxes over their own styled label are listed and clickabl
       <label style="display:inline-flex;gap:6px;align-items:center;padding:6px">
         <input type="checkbox" id="remember" style="opacity:0;width:16px;height:16px;margin:0"><span>Remember me</span>
       </label>
-      <input type="text" id="trap" name="website" aria-label="Website" style="opacity:0;width:120px;height:20px">`;
+      <input type="text" id="trap" name="website" aria-label="Website" style="opacity:0;width:120px;height:20px">
+      <div id="closed-menu" style="opacity:0;pointer-events:none"><label><input type="checkbox" aria-label="In stock only" style="width:16px;height:16px">In stock only</label></div>`;
   });
   const snap = await snapshotFromPanel(panel);
   const names = snap.elements.map((e) => e.name);
   expect(names).toEqual(expect.arrayContaining(["Main menu", "Remember me"]));
   // A see-through text field is a trap for bots, not something to fill in.
   expect(names).not.toContain("Website");
+  // In a faded-out menu, a checkbox is hidden like the rest of it.
+  expect(names).not.toContain("In stock only");
   await run(panel, "click main menu");
   await expect.poll(() => site.evaluate(() => (document.getElementById("menu") as HTMLInputElement).checked)).toBe(true);
 });

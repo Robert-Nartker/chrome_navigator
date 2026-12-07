@@ -460,6 +460,12 @@ describe("a request with a second instruction goes to the AI whole", () => {
     expect(parseCommand("close tab, close tab")).toEqual({ type: "closeTab" });
     expect(parseCommand("Um, go back!")).toEqual({ type: "back" });
     expect(parseCommand("scroll down a little more")).toMatchObject({ type: "scroll", direction: "down", amount: "small" });
+    // A verb at the end is part of a name, not a second instruction.
+    expect(parseCommand("click save and close")).toEqual({ type: "clickText", text: "save and close" });
+    expect(parseCommand("search youtube for law and order")).toMatchObject({ type: "search", query: "law and order", engine: "youtube" });
+    expect(parseCommand("look up show and tell")).toMatchObject({ type: "search", query: "show and tell" });
+    expect(parseCommand("search for bait and switch")).toMatchObject({ type: "search", query: "bait and switch" });
+    expect(parseCommand("search for touch and go")).toMatchObject({ type: "search", query: "touch and go" });
   });
 });
 

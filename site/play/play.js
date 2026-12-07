@@ -1,8 +1,9 @@
-// Shared by the playground pages: after a quiet spell, go back to the playground's home page, so the
+// Shared by the playground pages: after three quiet minutes, go back to the playground's home page, so the
 // gala kiosk resets itself for the next visitor. Navi's own clicks, typing and scrolling count as
 // activity (they fire the same events). Add ?stay to a page's address to turn this off.
 (() => {
-  const QUIET_MS = 120_000;
+  // Long enough for a visitor reading Navi's reply or typing in its panel, which the page doesn't see.
+  const QUIET_MS = 180_000;
   const home = document.body.dataset.home;
   if (!home || new URLSearchParams(location.search).has("stay")) return;
   let timer = 0;

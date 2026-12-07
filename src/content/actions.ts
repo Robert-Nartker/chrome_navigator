@@ -345,14 +345,16 @@ export function selectOption(el: Element, option: string): string {
 function mainContent(): HTMLElement {
   const articles = Array.from(document.querySelectorAll<HTMLElement>("article")).filter((a) => !a.parentElement?.closest("article"));
   const length = (el: HTMLElement) => (el.innerText ?? "").length;
+  const main = document.querySelector<HTMLElement>("main, [role=main]") ?? document.body;
   if (articles.length === 1) return articles[0];
   if (articles.length > 1) {
-    // A story with small related-story cards beside it: the story, when it's most of the articles' text.
+    // A story with small related-story cards beside it: the story, when it's most of the articles' text
+    // and a good part of the page's (a story kept outside any article leaves only the small cards).
     const total = articles.reduce((sum, a) => sum + length(a), 0);
     const longest = articles.reduce((a, b) => (length(b) > length(a) ? b : a));
-    if (length(longest) > 0.7 * total) return longest;
+    if (length(longest) > 0.7 * total && length(longest) > 0.4 * length(main)) return longest;
   }
-  return document.querySelector<HTMLElement>("main, [role=main]") ?? document.body;
+  return main;
 }
 
 export function readPage(maxChars: number): string {

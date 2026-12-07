@@ -208,7 +208,7 @@ export async function goBack(tab: chrome.tabs.Tab, steps = 1): Promise<chrome.ta
   // A page still on its way (a link clicked a moment ago): go back from it once it's there. From the old
   // page, "go back" went one page too far (found on Hacker News: "click past", then "go back").
   const now = await chrome.tabs.get(tab.id!).catch(() => tab);
-  if (now.status === "loading" || now.pendingUrl) tab = await waitForLoad(tab.id!);
+  if (now.pendingUrl) tab = await waitForLoad(tab.id!);
   // A page used only by voice never gets a real click or key press, and Chrome's back button (and
   // chrome.tabs.goBack) skips such pages, so "go back" jumped past the page just left. The page's own
   // history.go() doesn't skip them.

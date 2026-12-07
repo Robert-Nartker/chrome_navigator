@@ -123,6 +123,13 @@ const sitesDir = String(args.sites ?? "bench/sites");
 const taskFile = String(args["task-file"] ?? "bench/tasks.json");
 const source = args.source === "typed" ? "typed" : "voice";
 const firstPage = args.sites ? "index.html" : "inbox.html";
+/** Playwright takes a proxy's user name and password separately, not inside its address. */
+function proxyOption(address) {
+  const url = new URL(address);
+  const { username, password } = url;
+  url.username = url.password = "";
+  return { server: url.toString(), ...(username ? { username: decodeURIComponent(username), password: decodeURIComponent(password) } : {}) };
+}
 const TYPES = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg" };
 const server = createServer(async (req, res) => {
   const file = path.basename(new URL(req.url ?? "/", "http://x").pathname) || firstPage;
@@ -144,7 +151,7 @@ const launch = async () =>
     ...(executablePath ? { executablePath } : { channel: "chromium" }),
     headless: !args.headed,
     viewport: { width: 1280, height: 800 },
-    proxy: args.proxy && process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY } : undefined,
+    proxy: args.proxy && process.env.HTTPS_PROXY ? proxyOption(process.env.HTTPS_PROXY) : undefined,
     args: [`--disable-extensions-except=${path.resolve("dist")}`, `--load-extension=${path.resolve("dist")}`],
   });
 let context;
@@ -175,8 +182,9 @@ const priceOf = (model) => catalog.find((m) => m.id === model)?.price;
 // Memory off: every run starts from the same state.
 const extraSettings = Object.fromEntries(
   list(args.set, "").map((pair) => {
-    const [key, value = "true"] = pair.split("=");
-    return [key, value === "true" ? true : value === "false" ? false : Number.isFinite(Number(value)) ? Number(value) : value];
+    const at = pair.indexOf("=");
+    const [key, value] = at < 0 ? [pair, "true"] : [pair.slice(0, at), pair.slice(at + 1)];
+    return [key, value === "true" ? true : value === "false" ? false : value !== "" && Number.isFinite(Number(value)) ? Number(value) : value];
   }),
 );
 const baseSettings = { apiKey: keys.anthropic, openaiKey: keys.openai, listenMode: "open", feedback: "minimal", memory: false, maxAgentSteps: Number(args["max-steps"] ?? 20), ...extraSettings };

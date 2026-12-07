@@ -867,8 +867,18 @@ function saidAgain(text: string): Intent | null {
  * one". The command alone would do part of it (or search for the whole sentence), so the request goes to
  * the AI whole. Only after a word or two of command, so "and" inside a search ("rock and roll") stays.
  */
-const MORE_TO_DO =
-  /^\S+ \S+.*? (?:and|then) (?:then )?(?:also )?(?:tell|show|give|read|open|click|tap|press|hit|play|watch|summari[sz]e|add|buy|order|find|compare|pick|choose|select|email|send|reply|let|what|what's|how|which|who|when|where|why|save|book|sign|subscribe|like|download|list|go|take|put|get|check|translate|explain|describe|write|fill|close|delete|remove|share|copy|scroll|search|look|zoom|stop|pause|mute|skip|start|make|bookmark|print|sort|filter|change|switch|turn|set)\b/;
+const MORE_TO_DO = new RegExp(
+  "^\\S+ \\S+.*? (?:and|then) (?:then )?(?:also )?(?:" +
+    // "… and tell me", "… then read me the summary"
+    "(?:tell|show|give|read|let|send|email) (?:me|us|him|her|them|it)\\b" +
+    // "… and what does it cost"
+    "|(?:what|what's|how|which|who|when|where|why)\\b" +
+    // An instruction with its object: "… and click the first link", "… and play it". A verb at the very
+    // end is part of a name: "click save and close", "search for law and order", "show and tell".
+    "|(?:open|click|tap|press|play|watch|summari[sz]e|add|buy|order|compare|pick|choose|select|reply|subscribe|download|save|bookmark|share|copy|close|delete|remove|scroll|search|go|zoom|translate|explain|describe|write|fill|type|check|sign|book|find|get|put|take|like|make|start|stop|pause|mute|skip|turn|set|change|sort|filter|switch|list|look)" +
+    " (?:the|a|an|it|this|that|them|those|these|my|your|to|on|in|into|for|back|up|down|through|me|out|all|every|first|second|third|last|next|top|its|their)\\b" +
+    ")",
+);
 
 /** A command, said in so many words or nearly: looser phrasings, near-misses in spelling, then in sound. */
 export function parseCommand(text: string): Intent | null {

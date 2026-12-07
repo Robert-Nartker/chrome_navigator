@@ -160,6 +160,11 @@ const SAID = [
     "turn off",
     "turn on",
     "stop",
+    "close all tabs except this one",
+    "new conversation",
+    "clear chat",
+    "show headings",
+    "go back to sleep",
     "helper 2, option 1",
 ];
 

@@ -96,6 +96,7 @@
     const CATS = [["all", "All"], ["earbuds", "Earbuds"], ["headphones", "Headphones"], ["cables", "Cables"], ["bags", "Bags"], ["home", "Home"], ["kitchen", "Kitchen"]];
     // What happened, for Navi's tests.
     window.__play = { query: "", cat: "all", sort: "featured", cart: [], ordered: null };
+    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
     const grid = document.getElementById("grid");
     const cats = document.querySelector(".cats");
     cats.innerHTML = CATS.map(([id, label]) => `<button data-cat="${id}" aria-pressed="${id === "all"}">${label}</button>`).join("");
@@ -118,7 +119,7 @@
           <div class="stars" aria-label="Rated ${p.rating} out of 5, ${p.reviews.toLocaleString()} reviews">★ ${p.rating} <span>(${p.reviews.toLocaleString()})</span>${p.tag ? `<span class="tag">${p.tag}</span>` : ""}</div>
           <p class="price">$${p.price}</p>
           <button class="add" data-id="${p.id}" aria-label="Add ${p.name} to cart">Add to cart</button>
-        </article>`).join("") || `<p class="none">No products match “${__play.query}”.</p>`;
+        </article>`).join("") || `<p class="none">No products match “${esc(__play.query)}”.</p>`;
       grid.querySelectorAll(".add").forEach((b) => (b.onclick = () => add(b.dataset.id)));
     }
     function add(id) {

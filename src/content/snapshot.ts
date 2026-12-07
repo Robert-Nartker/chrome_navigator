@@ -79,7 +79,9 @@ function isRendered(el: Element, rect: DOMRect): boolean {
   const check = (el as HTMLElement).checkVisibility;
   if (typeof check === "function") {
     if (el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) return true;
-    return isSeeThroughToggle(el) && el.checkVisibility({ checkVisibilityCSS: true });
+    // Only the toggle itself see-through: inside a faded-out menu or panel, it's hidden like the rest.
+    const parent = el.parentElement;
+    return isSeeThroughToggle(el) && el.checkVisibility({ checkVisibilityCSS: true }) && !!parent?.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
   }
   const style = getComputedStyle(el);
   const seen = Number(style.opacity) > 0.05 || isSeeThroughToggle(el);
@@ -145,16 +147,14 @@ export function accessibleName(el: Element): string {
   const text = collapse((el as HTMLElement).innerText ?? el.textContent);
   if (text) return text;
 
-  // Every image's alt text, as screen readers read it, skipping decorative ones (alt="", hidden): Wikipedia's
-  // logo is a hidden icon, then "Wikipedia" and "The Free Encyclopedia" as images.
+  // Every image's alt text, as screen readers read it, skipping decorative ones (alt="", hidden) and those
+  // not shown (a mobile logo, other carousel slides): Wikipedia's logo is a hidden icon, then "Wikipedia" and
+  // "The Free Encyclopedia" as images.
   const alts = Array.from(el.querySelectorAll("img[alt]"))
-    .filter((img) => {
-      const hidden = img.closest("[aria-hidden=true]");
-      return !(hidden && el.contains(hidden));
-    })
+    .filter((img) => !hiddenWithin(el, img) && (typeof img.checkVisibility !== "function" || img.checkVisibility({ checkVisibilityCSS: true })))
     .map((img) => collapse(img.getAttribute("alt")))
     .filter(Boolean);
-  if (alts.length) return alts.join(" ");
+  if (alts.length) return [...new Set(alts)].join(" ");
   const svgTitle = collapse(el.querySelector("svg title")?.textContent);
   if (svgTitle) return svgTitle;
   const title = collapse(el.getAttribute("title"));
@@ -162,14 +162,26 @@ export function accessibleName(el: Element): string {
   // An icon inside that carries the name: its aria-label (<svg aria-label="Search">, which screen readers read
   // too) or its title, a tooltip (Hacker News's upvote arrows, <a><div title="upvote"></div></a>).
   for (const icon of el.querySelectorAll("[aria-label], [title]")) {
-    // Hidden from screen readers, itself or by a wrapper inside this element: not its name.
-    const hidden = icon.closest("[aria-hidden=true]");
-    if (hidden && el.contains(hidden)) continue;
+    if (hiddenWithin(el, icon)) continue;
     const iconName = collapse(icon.getAttribute("aria-label") || icon.getAttribute("title"));
     if (iconName) return iconName;
   }
   const name = collapse(el.getAttribute("name"));
   return name;
+}
+
+/** Controls of their own, listed separately: their names aren't the name of what holds them. */
+const CONTROL = "a[href], button, input, select, textarea, [role=button], [role=link], [role=checkbox], [role=menuitem], [role=tab]";
+
+/**
+ * Whether `inner` doesn't speak for `el`: hidden from screen readers (itself or by a wrapper inside `el`),
+ * or part of another control inside `el` (a row's "Delete" button doesn't name the row).
+ */
+function hiddenWithin(el: Element, inner: Element): boolean {
+  const hidden = inner.closest("[aria-hidden=true]");
+  if (hidden && el.contains(hidden)) return true;
+  const control = inner.closest(CONTROL);
+  return !!control && control !== el && el.contains(control);
 }
 
 function roleOf(el: Element): string {
