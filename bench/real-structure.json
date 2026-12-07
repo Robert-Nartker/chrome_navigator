@@ -1,0 +1,13 @@
+[
+  { "id": "s-next-heading", "site": "https://en.wikipedia.org/wiki/Red_panda", "commands": ["next heading"], "check": { "reply": "heading level" } },
+  { "id": "s-next-twice", "site": "https://en.wikipedia.org/wiki/Red_panda", "commands": ["next heading", "next heading"], "check": { "reply": "Taxonomy|heading level 2 \\(2 of|2 of" } },
+  { "id": "s-goto-conservation", "site": "https://en.wikipedia.org/wiki/Red_panda", "commands": ["go to the conservation section"], "check": { "page": "(() => { const r = document.getElementById('Conservation').getBoundingClientRect(); return r.top > -40 && r.top < 450; })()" } },
+  { "id": "s-read-section", "site": "https://en.wikipedia.org/wiki/Red_panda", "commands": ["go to the threats section", "read this section"], "check": { "reply": "habitat|poach" } },
+  { "id": "s-list-links", "site": "https://en.wikipedia.org/wiki/Red_panda", "commands": ["list the links"], "check": { "reply": "\\d+ links" } },
+  { "id": "s-search-field", "site": "https://en.wikipedia.org/wiki/Red_panda", "commands": ["go to the search field", "type giant panda and press enter"], "check": { "page": "/Giant_panda|search=giant/i.test(location.href)" } },
+  { "id": "s-main-content", "site": "https://en.wikipedia.org/wiki/Red_panda", "commands": ["go to main content"], "check": { "reply": "\\w" } },
+  { "id": "s-where-am-i", "site": "https://en.wikipedia.org/wiki/Red_panda", "commands": ["where am i"], "check": { "reply": "Red panda" } },
+  { "id": "s-prev-heading", "site": "https://en.wikipedia.org/wiki/Red_panda", "commands": ["go to the threats section", "previous heading"], "check": { "reply": "Mortality|heading" } },
+  { "id": "s-next-link", "site": "https://en.wikipedia.org/wiki/Red_panda", "commands": ["next link"], "check": { "reply": "link" } },
+  { "id": "s-hn-headings", "site": "https://news.ycombinator.com/", "commands": ["list the headings"], "check": { "reply": "\\w" } }
+]

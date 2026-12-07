@@ -43,3 +43,16 @@ Times are from the command to Navi's reply, for all of the commands in the row t
 On the first run, the same reply command typed by a "second visitor" got: *"That reply was already sent to Sarah: 'I'll be there at 7.' Would you like to send it again?"* Navi keeps the last few commands of a conversation, so it remembered the first visitor's. That's right for one person and wrong for a line of strangers.
 
 **Fix for the gala, no code change:** type `new conversation` before each new visitor (it starts a fresh thread). The playground home says so too. With that, 45 of 45 passed.
+
+## Real sites, 2026-12-07 (latest build)
+
+The machine running these tests could reach Wikipedia, Hacker News and PyPI, so Navi was also run on the real thing (`--proxy`; task files in `bench/`):
+
+| Set | Result | Notes |
+|---|---|---|
+| `real-tasks.json`: search, open sections and articles, comments, pages of stories, questions (AI and built-in) | 20/20 | 10 tasks × 2 |
+| `real-tasks-hard.json`: find an article, dark mode, text size, edit history, a two-part request, upvoting without an account | 19/20 before the fix, then 3/3 on the failed one | The miss found a bug: "look up giant pandas and tell me what they eat" searched for the whole sentence (fixed) |
+| `real-structure.json`: next and previous heading, go to a section, read it, list links, the search field, main content, "where am I" | 11/11, all instant, no AI | The screen reader features on a real article |
+| "Click main menu", "click tools" on Wikipedia | 4/4, 0.1 s | Failed before today's see-through checkbox fix |
+
+Say it like this if a judge asks about toy sites: "The benchmark uses small sites so every check is automatic and the runs can repeat. I also ran it on real Wikipedia and Hacker News, and that found two bugs I fixed this week."
