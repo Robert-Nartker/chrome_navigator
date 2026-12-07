@@ -1,7 +1,7 @@
 // Browser-level control (tabs, navigation) plus a typed channel to the content
 // script in the tab being controlled. Runs in Navi's background service worker.
 
-import type { ContentRequest, ContentResponse, ElementInfo, PageSnapshot } from "./protocol";
+import type { ContentRequest, ContentResponse, ElementInfo, MediaAction, PageSnapshot } from "./protocol";
 
 const WEB_URL = /^(https?|file|ftp):/;
 
@@ -221,6 +221,115 @@ export async function goBack(tab: chrome.tabs.Tab, steps = 1): Promise<chrome.ta
     throw new Error(`There's no previous page in this tab.${tip}`);
   }
   return waitForLoad(tab.id!);
+}
+
+/**
+ * A media command for a video inside an embedded frame (a YouTube player in an article, a course page):
+ * Navi's page script runs only in the top frame. Acts in one frame only, so "play" never starts two: the
+ * biggest video for "play", else the one playing (then the biggest). Null when no frame has a video.
+ * Full screen needs a real click, so it isn't done here.
+ */
+export async function mediaInFrames(tab: chrome.tabs.Tab, action: MediaAction, seconds = 10, volume = 50): Promise<string | null> {
+  if (tab.id === undefined || !isWebUrl(tab.url) || action === "fullscreen" || action === "exitFullscreen") return null;
+  const tabId = tab.id;
+  const found = await chrome.scripting
+    .executeScript({
+      target: { tabId, allFrames: true },
+      func: () => {
+        // What shows inside the frame, not the video's own size: a small frame crops a big video.
+        const area = (v: HTMLVideoElement) => {
+          const r = v.getBoundingClientRect();
+          return Math.max(0, Math.min(r.right, innerWidth) - Math.max(r.left, 0)) * Math.max(0, Math.min(r.bottom, innerHeight) - Math.max(r.top, 0));
+        };
+        const videos = [...document.querySelectorAll("video")];
+        if (!videos.length) return null;
+        return { playing: videos.some((v) => !v.paused && !v.ended), area: Math.max(...videos.map(area)) };
+      },
+    })
+    .catch(() => []);
+  const frames = found
+    .filter((r) => r.frameId !== 0 && r.result)
+    .map((r) => ({ frameId: r.frameId, ...(r.result as { playing: boolean; area: number }) }))
+    // "Play" means the big player, not a small ad already playing beside it; the rest, what's playing.
+    .sort((a, b) => (action === "play" || action === "restart" ? 0 : Number(b.playing) - Number(a.playing)) || b.area - a.area);
+  if (!frames.length) return null;
+  const [result] = await chrome.scripting
+    .executeScript({
+      target: { tabId, frameIds: [frames[0].frameId] },
+      func: async (act: string, secs: number, vol: number) => {
+        const videos = [...document.querySelectorAll("video")];
+        // What shows inside the frame, not the video's own size: a small frame crops a big video.
+        const area = (v: HTMLVideoElement) => {
+          const r = v.getBoundingClientRect();
+          return Math.max(0, Math.min(r.right, innerWidth) - Math.max(r.left, 0)) * Math.max(0, Math.min(r.bottom, innerHeight) - Math.max(r.top, 0));
+        };
+        const video = videos.sort((a, b) => Number(!b.paused) - Number(!a.paused) || area(b) - area(a))[0];
+        if (!video) return null;
+        const play = async () => {
+          try {
+            await Promise.race([video.play(), new Promise((resolve) => setTimeout(resolve, 3000))]);
+          } catch {
+            // Without a click on the page, Chrome lets a video start only without sound.
+            video.muted = true;
+            await video.play().catch(() => undefined);
+            return "playing without sound: Chrome only allows sound once the page has been clicked or typed in";
+          }
+          return "playing";
+        };
+        switch (act) {
+          case "play":
+            return play();
+          case "pause":
+            video.pause();
+            return "paused";
+          case "toggle":
+            if (video.paused) return play();
+            video.pause();
+            return "paused";
+          case "mute":
+            video.muted = true;
+            return "muted";
+          case "unmute":
+            video.muted = false;
+            return "unmuted";
+          case "forward":
+            video.currentTime = Math.min(video.duration || Infinity, video.currentTime + secs);
+            return `skipped ahead ${secs} seconds`;
+          case "rewind":
+            video.currentTime = Math.max(0, video.currentTime - secs);
+            return `went back ${secs} seconds`;
+          case "faster":
+            video.playbackRate = Math.min(4, Math.round((video.playbackRate + 0.25) * 100) / 100);
+            return `speed ${video.playbackRate}x`;
+          case "slower":
+            video.playbackRate = Math.max(0.25, Math.round((video.playbackRate - 0.25) * 100) / 100);
+            return `speed ${video.playbackRate}x`;
+          case "normalSpeed":
+            video.playbackRate = 1;
+            return "normal speed";
+          case "volumeUp":
+            video.muted = false;
+            video.volume = Math.min(1, video.volume + 0.15);
+            return `volume ${Math.round(video.volume * 100)}%`;
+          case "volumeDown":
+            video.volume = Math.max(0, video.volume - 0.15);
+            return `volume ${Math.round(video.volume * 100)}%`;
+          case "volume":
+            video.muted = vol === 0;
+            video.volume = Math.min(1, Math.max(0, vol / 100));
+            return `volume ${Math.round(video.volume * 100)}%`;
+          case "restart":
+            video.currentTime = 0;
+            await video.play().catch(() => undefined);
+            return "restarted";
+          default:
+            return null;
+        }
+      },
+      args: [action, seconds, volume],
+    })
+    .catch(() => [{ result: null }]);
+  return (result?.result as string | null) ?? null;
 }
 
 /** Whether the page has a video, and if it's playing (for reading a garbled "…the video"). Quick, or nothing. */

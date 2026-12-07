@@ -445,6 +445,27 @@ test("video volume: set to a level, and turned up or down however it's said", as
   await expect.poll(volume).toBe(80);
 });
 
+test("a video embedded in a frame (a YouTube player in an article) answers “mute” and the volume, the biggest one only", async ({ panel, site, baseUrl }) => {
+  // Navi said "There's no video on this page" while the router knew one was playing in a frame. Both frames
+  // hold the same 640x360 video; the small frame shows only 300x200 of it, so the big one is the player.
+  await site.goto(`${baseUrl}/about.html`);
+  await site.evaluate((base) => {
+    document.body.innerHTML = `<h1>An article</h1><p>Text.</p>
+      <iframe id="small" src="${base}/video.html" width="300" height="200"></iframe>
+      <iframe id="big" src="${base}/video.html" width="700" height="420"></iframe>`;
+  }, baseUrl);
+  const player = (id: string) => site.frameLocator(`#${id}`).locator("#player");
+  await expect(player("big")).toBeAttached();
+  await expect(player("small")).toBeAttached();
+  const volume = (id: string) => player(id).evaluate((v: HTMLVideoElement) => Math.round(v.volume * 100));
+  await run(panel, "turn volume to 45");
+  await expect.poll(() => volume("big")).toBe(45);
+  expect(await volume("small")).toBe(100);
+  await run(panel, "mute the video");
+  await expect.poll(() => player("big").evaluate((v: HTMLVideoElement) => v.muted)).toBe(true);
+  expect(await player("small").evaluate((v: HTMLVideoElement) => v.muted)).toBe(false);
+});
+
 test("“play” on a video that won't start (still loading) doesn't leave Navi stuck", async ({ panel, site, baseUrl, context }) => {
   // The video's file never arrives, so the page's play() never finishes.
   await context.route("**/stalled.mp4", () => undefined);

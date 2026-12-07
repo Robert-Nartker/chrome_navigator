@@ -15,6 +15,7 @@ import {
   listTabs,
   goBack,
   videoState,
+  mediaInFrames,
   moveTab,
   naviWindowId,
   pickSearchBox,
@@ -1425,11 +1426,15 @@ export class Controller {
         return;
       }
       case "media": {
-        // No <video> (a game's own volume, Spotify's player): the AI finds the page's controls instead.
+        // No <video> on the page itself: one embedded in a frame (a YouTube player in an article), else the
+        // AI finds the page's own controls (a game's own volume, Spotify's player).
         const res = await pageRequest(tab, { kind: "media", action: intent.action, seconds: intent.seconds, volume: intent.volume }).catch(
-          (err: unknown) => {
+          async (err: unknown) => {
             const message = err instanceof Error ? err.message : String(err);
-            throw /no video/i.test(message) ? new Unhandled(message) : err;
+            if (!/no video/i.test(message)) throw err;
+            const inFrame = await mediaInFrames(tab, intent.action, intent.seconds, intent.volume);
+            if (inFrame === null) throw new Unhandled(message);
+            return { ok: true as const, detail: inFrame };
           },
         );
         // The page says "paused", "skipped ahead 30 seconds": shown and said as a sentence.
