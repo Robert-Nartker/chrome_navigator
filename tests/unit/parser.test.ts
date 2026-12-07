@@ -492,3 +492,14 @@ describe("everyday talk that isn't the command it looks like", () => {
     expect(parseCommand("search for me and you")).toMatchObject({ type: "search", query: "me and you" });
   });
 });
+
+describe("what gala visitors type", () => {
+  it("“show headings” and “clear chat” run without the AI (“flag” alone stays the AI's: in a mail app it flags the email)", () => {
+    expect(parseCommand("show headings")).toEqual({ type: "structure", what: "heading", action: "list" });
+    expect(parseCommand("show me the headings")).toEqual({ type: "structure", what: "heading", action: "list" });
+    expect(parseCommand("clear chat")).toEqual({ type: "newThread" });
+    expect(parseCommand("reset the conversation")).toEqual({ type: "newThread" });
+    // "Show links" still means flags.
+    expect(parseCommand("show links")).toEqual({ type: "showNumbers" });
+  });
+});

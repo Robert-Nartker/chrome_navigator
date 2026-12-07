@@ -252,9 +252,9 @@ const RULES: Rule[] = [
     action: m[1] === "prev" ? "previous" : (m[1] as StructureAction),
   })],
   [/^(?:go|skip|jump|move) to (?:the )?main(?: content| part)?$|^skip to (?:the )?content$/, () => ({ type: "structure", what: "landmark", action: "jump", name: "main" })],
-  [new RegExp(`^(?:list|read(?: out)?|read me|show me|tell me|what are|which are)(?: all)? (?:the |all the )?(${STRUCTURE_WORDS})(?: on (?:the |this )?page)?$|^what (${STRUCTURE_WORDS}) are (?:there|on (?:the |this )?page)$`), (m) => ({
+  [new RegExp(`^(?:list|read(?: out)?|read me|show me|tell me|what are|which are)(?: all)? (?:the |all the )?(${STRUCTURE_WORDS})(?: on (?:the |this )?page)?$|^what (${STRUCTURE_WORDS}) are (?:there|on (?:the |this )?page)$|^show (?:me )?(?:the |all the )?(headings)$`), (m) => ({
     type: "structure",
-    what: structureKind(m[1] ?? m[2]),
+    what: structureKind(m[1] ?? m[2] ?? m[3]),
     action: "list",
   })],
   [/^read (?:this|the|that) (?:section|part)$|^read from here$/, () => ({ type: "structure", what: "heading", action: "readSection" })],
@@ -321,6 +321,7 @@ const RULES: Rule[] = [
     type: "newThread",
     title: m[1] ? titleCase(m[1]) : undefined,
   })],
+  [/^(?:clear|reset) (?:the |this |my )?(?:chat|conversation)$/, () => ({ type: "newThread" })],
   [/^(?:(?:go |switch |jump |move )?back to|switch to|go to|change to|return to|jump to|open|resume) (?:the |my )?(.+?) (?:thread|conversation|chat)$/, (m) => ({ type: "switchThread", name: m[1] })],
   [/^(?:(?:go )?back to|switch to|go to|open|resume) (?:thread|conversation|chat) (?:number )?(.+)$/, (m) => ({ type: "switchThread", name: m[1] })],
   [/^(?:the )?(previous|last|other) (?:thread|conversation|chat)$/, (m) => ({ type: "switchThread", name: m[1] })],
