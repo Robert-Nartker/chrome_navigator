@@ -236,7 +236,7 @@ test("reading a page with many articles (a feed, a product grid) reads them all;
   expect(post).not.toContain("Blog menu");
 });
 
-test("an icon's name inside a link or button names it, as screen readers read it (Hacker News's upvote arrows)", async ({ panel, site }) => {
+test("an icon's own name (aria-label or title) inside a link or button names it (Hacker News's upvote arrows)", async ({ panel, site }) => {
   await site.evaluate(() => {
     document.body.innerHTML = `<a href="vote?id=1&how=up" id="up"><div class="votearrow" title="upvote"></div></a>
       <button id="search"><svg aria-label="Search" width="16" height="16"><circle cx="8" cy="8" r="6"/></svg></button>
@@ -250,6 +250,27 @@ test("an icon's name inside a link or button names it, as screen readers read it
   // Wikipedia's logo: a decorative image first, then the wordmark and tagline images.
   expect(names).toEqual(expect.arrayContaining(["upvote", "Search", "Close", "Menu", "Wikipedia The Free Encyclopedia"]));
   expect(names).not.toContain("decoration");
+});
+
+test("see-through checkboxes over their own styled label are listed and clickable (Wikipedia's Main menu, custom checkboxes)", async ({ panel, site }) => {
+  await site.evaluate(() => {
+    document.body.innerHTML = `
+      <div style="position:relative;width:40px;height:40px">
+        <input type="checkbox" id="menu" role="button" aria-label="Main menu" style="position:absolute;inset:0;margin:0;width:40px;height:40px;opacity:0;z-index:1;cursor:pointer">
+        <label for="menu" aria-hidden="true" style="position:absolute;inset:0;display:block">☰</label>
+      </div>
+      <label style="display:inline-flex;gap:6px;align-items:center;padding:6px">
+        <input type="checkbox" id="remember" style="opacity:0;width:16px;height:16px;margin:0"><span>Remember me</span>
+      </label>
+      <input type="text" id="trap" name="website" aria-label="Website" style="opacity:0;width:120px;height:20px">`;
+  });
+  const snap = await snapshotFromPanel(panel);
+  const names = snap.elements.map((e) => e.name);
+  expect(names).toEqual(expect.arrayContaining(["Main menu", "Remember me"]));
+  // A see-through text field is a trap for bots, not something to fill in.
+  expect(names).not.toContain("Website");
+  await run(panel, "click main menu");
+  await expect.poll(() => site.evaluate(() => (document.getElementById("menu") as HTMLInputElement).checked)).toBe(true);
 });
 
 test("click by label and by number", async ({ panel, site }) => {

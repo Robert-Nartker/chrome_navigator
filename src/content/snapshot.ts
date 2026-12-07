@@ -65,14 +65,25 @@ function queryDeep(root: Document | ShadowRoot, selector: string, out: Element[]
   });
 }
 
+/**
+ * A checkbox or radio made see-through so a styled label shows instead (custom checkboxes and switches,
+ * Wikipedia's "Main menu" button): it's still the control screen readers announce and clicks reach.
+ * Not text fields: a see-through one is usually a trap for bots.
+ */
+function isSeeThroughToggle(el: Element): boolean {
+  return el instanceof HTMLInputElement && (el.type === "checkbox" || el.type === "radio");
+}
+
 function isRendered(el: Element, rect: DOMRect): boolean {
   if (rect.width < 3 || rect.height < 3) return false;
   const check = (el as HTMLElement).checkVisibility;
   if (typeof check === "function") {
-    return el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
+    if (el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) return true;
+    return isSeeThroughToggle(el) && el.checkVisibility({ checkVisibilityCSS: true });
   }
   const style = getComputedStyle(el);
-  return style.visibility !== "hidden" && style.display !== "none" && Number(style.opacity) > 0.05;
+  const seen = Number(style.opacity) > 0.05 || isSeeThroughToggle(el);
+  return style.visibility !== "hidden" && style.display !== "none" && seen;
 }
 
 function isDisabled(el: Element): boolean {
@@ -148,8 +159,8 @@ export function accessibleName(el: Element): string {
   if (svgTitle) return svgTitle;
   const title = collapse(el.getAttribute("title"));
   if (title) return title;
-  // An icon inside that carries the name, as screen readers read it: Hacker News's upvote arrow
-  // (<a><div title="upvote"></div></a>), a button holding <svg aria-label="Search">.
+  // An icon inside that carries the name: its aria-label (<svg aria-label="Search">, which screen readers read
+  // too) or its title, a tooltip (Hacker News's upvote arrows, <a><div title="upvote"></div></a>).
   for (const icon of el.querySelectorAll("[aria-label], [title]")) {
     // Hidden from screen readers, itself or by a wrapper inside this element: not its name.
     const hidden = icon.closest("[aria-hidden=true]");
