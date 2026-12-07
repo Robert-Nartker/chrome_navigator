@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Navi Playground</title>
+  <meta name="description" content="Made-up websites to try Navi on: an inbox, a shop and a news site.">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="play.css">
+  <style>
+    :root {
+      --bg: #0b0b13; --card: #14141f; --card-2: #1b1b29; --ink: #f1f1f7; --muted: #a2a4b8; --line: rgba(255,255,255,0.09);
+      --accent: #a39bff;
+      --display: "Bricolage Grotesque", "Inter", system-ui, sans-serif;
+      --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+      --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+      color-scheme: dark;
+    }
+    body { background: var(--bg); color: var(--ink); font-family: var(--body); min-height: 100vh; }
+    :focus-visible { outline-color: var(--accent); }
+    .top { display: flex; align-items: center; gap: 12px; padding: 16px 24px 0; }
+    .top img { width: 34px; height: 34px; border-radius: 9px; }
+    .top h1 { font: 700 22px/1 var(--display); margin: 0; letter-spacing: -0.01em; }
+    .top p { margin: 0 0 0 auto; color: var(--muted); font-size: 14px; }
+    .stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(270px, 320px); gap: 20px; padding: 14px 24px 24px; align-items: start; }
+    .screen { min-width: 0; }
+    .video {
+      position: relative; aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden;
+      background: #000; border: 1px solid var(--line);
+    }
+    .video video { width: 100%; height: 100%; display: block; object-fit: cover; }
+    .apps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
+    .app {
+      display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 2px 12px; align-items: center;
+      padding: 14px 16px; border-radius: 14px; background: var(--card); border: 1px solid var(--line);
+      text-decoration: none; color: var(--ink);
+    }
+    .app:hover { background: var(--card-2); }
+    .app svg { grid-row: span 2; }
+    .app b { font: 700 17px/1.2 var(--display); }
+    .app small { color: var(--muted); font-size: 13px; }
+    .try { padding: 16px 16px 12px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); }
+    .try h2 { font: 700 19px/1.25 var(--display); margin: 0 0 4px; }
+    .try .lede { margin: 0 0 12px; color: var(--muted); font-size: 14px; }
+    .try h3 { margin: 11px 0 5px; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+    .try ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+    .try li { display: grid; gap: 1px; }
+    .try code {
+      font: 500 13.5px/1.4 var(--mono); color: #fff; background: var(--card-2); border: 1px solid var(--line);
+      padding: 5px 8px; border-radius: 8px; justify-self: start;
+    }
+    .try li span { color: var(--muted); font-size: 12.5px; padding-left: 2px; }
+    .arrow { display: flex; align-items: center; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); font-weight: 600; font-size: 14px; }
+    .arrow svg { flex: none; color: var(--accent); }
+    .arrow code { font-size: 12.5px; padding: 2px 6px; }
+    .get { display: flex; align-items: center; gap: 16px; margin-top: 14px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--line); }
+    .get .qr { flex: none; width: 92px; height: 92px; padding: 6px; border-radius: 8px; background: #fff; }
+    .get .qr img { width: 100%; height: 100%; }
+    .get b { display: block; font: 700 17px/1.25 var(--display); }
+    .get span { color: var(--muted); font-size: 14px; }
+    .get .url { color: var(--ink); font-family: var(--mono); font-size: 13.5px; }
+    @media (max-width: 860px) { .stage { grid-template-columns: minmax(0, 1fr); } .apps { grid-template-columns: minmax(0, 1fr); } }
+    @media (prefers-reduced-motion: reduce) { .video video { display: none; } .video { background: center / cover url("../media/demo-poster.jpg"); } }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <img src="../media/navi-128.png" alt="">
+    <h1>Navi Playground</h1>
+    <p>Made-up websites to try Navi on. Nothing here is real.</p>
+  </header>
+  <div class="stage">
+    <main class="screen">
+      <div class="video">
+        <video autoplay muted loop playsinline poster="../media/demo-poster.jpg" aria-label="Navi in action: a silent loop of voice commands and their results">
+          <source src="../media/gala-loop.mp4" type="video/mp4">
+          <source src="../media/navi-demo.mp4" type="video/mp4">
+        </video>
+      </div>
+      <nav class="apps" aria-label="Made-up websites">
+        <a class="app" href="mail.html">
+          <svg width="40" height="40" viewBox="0 0 26 26" aria-hidden="true"><rect width="26" height="26" rx="7" fill="#2b59d9"/><path d="M6 9l7 5 7-5M6 8.5h14v10H6z" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg>
+          <b>Mailroom</b><small>Email inbox</small>
+        </a>
+        <a class="app" href="shop.html">
+          <svg width="40" height="40" viewBox="0 0 26 26" aria-hidden="true"><rect width="26" height="26" rx="7" fill="#0f5e57"/><path d="M7 10h12l-1.2 8.5H8.2z M10 10V8.5a3 3 0 0 1 6 0V10" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg>
+          <b>Corner Shop</b><small>Online store</small>
+        </a>
+        <a class="app" href="news.html">
+          <svg width="40" height="40" viewBox="0 0 26 26" aria-hidden="true"><rect width="26" height="26" rx="7" fill="#f1efe6"/><text x="13" y="18.5" text-anchor="middle" font-family="Georgia, serif" font-weight="700" font-size="15" fill="#1d1c19">B</text></svg>
+          <b>Daily Brief</b><small>News article</small>
+        </a>
+      </nav>
+      <section class="get" aria-label="Get Navi">
+        <div class="qr"><img src="qr-site.svg" alt="QR code for chrome-navigator.vercel.app"></div>
+        <div><b>Get Navi for your own Chrome</b><span>Free and open source. Demo video, install steps and the code:</span><br><span class="url">chrome-navigator.vercel.app</span></div>
+      </section>
+    </main>
+    <aside class="try" aria-labelledby="try-title">
+      <h2 id="try-title">Type what you'd say</h2>
+      <p class="lede">In the gala's loud room, typing stands in for speaking. Same commands, same AI. No mouse needed.</p>
+      <h3>No mouse</h3>
+      <ul>
+        <li><code>flags</code><span>numbers every clickable thing</span></li>
+        <li><code>click 2</code><span>clicks number 2</span></li>
+      </ul>
+      <h3>In Mailroom</h3>
+      <ul>
+        <li><code>open the email from Sarah</code><span>finds it by meaning</span></li>
+        <li><code>reply to Sarah saying I'll be there at 7</code><span>asks before sending; type <b>yes</b></span></li>
+      </ul>
+      <h3>In Corner Shop</h3>
+      <ul>
+        <li><code>add the cheapest earbuds to my cart</code><span>searches, compares, clicks</span></li>
+        <li><code>check out</code><span>asks before buying</span></li>
+      </ul>
+      <h3>In Daily Brief</h3>
+      <ul>
+        <li><code>summarize this page</code><span>ignores the instruction planted in it</span></li>
+        <li><code>list the headings</code><span>moves by structure, like a screen reader</span></li>
+      </ul>
+      <div class="arrow"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg><span>Type in Navi's box, on the right. Next person? Start with <code>new conversation</code></span></div>
+    </aside>
+  </div>
+</body>
+</html>

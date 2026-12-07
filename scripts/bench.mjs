@@ -25,6 +25,11 @@
 //                            networks whose HTTPS proxy the browser doesn't trust (Node checks certificates
 //                            as usual, with its own CA settings such as NODE_EXTRA_CA_CERTS)
 //   --headed                 show the browser
+//   --sites DIR              where the task pages live (default bench/sites)
+//   --task-file FILE         agent tasks to run (default bench/tasks.json; with another file, all its tasks run)
+//   --source voice|typed     run commands as spoken (default) or as typed in the side panel
+//   --fresh-thread           start each task in a new thread ("new conversation"), so it doesn't see the
+//                            commands of the tasks before it (how the gala kiosk is reset between visitors)
 import { chromium } from "@playwright/test";
 import { execSync, spawnSync } from "node:child_process";
 import { createServer } from "node:http";
@@ -111,10 +116,15 @@ async function listProviderModels() {
 }
 
 // ---- Browser + extension ----
+const sitesDir = String(args.sites ?? "bench/sites");
+const taskFile = String(args["task-file"] ?? "bench/tasks.json");
+const source = args.source === "typed" ? "typed" : "voice";
+const firstPage = args.sites ? "index.html" : "inbox.html";
+const TYPES = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg" };
 const server = createServer(async (req, res) => {
-  const file = path.basename(new URL(req.url ?? "/", "http://x").pathname) || "inbox.html";
-  const body = await readFile(path.join("bench/sites", file)).catch(() => null);
-  if (body) res.writeHead(200, { "content-type": "text/html" }).end(body);
+  const file = path.basename(new URL(req.url ?? "/", "http://x").pathname) || firstPage;
+  const body = await readFile(path.join(sitesDir, file)).catch(() => null);
+  if (body) res.writeHead(200, { "content-type": TYPES[path.extname(file)] ?? "application/octet-stream" }).end(body);
   else res.writeHead(404).end();
 });
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
@@ -150,7 +160,7 @@ worker ??= await context.waitForEvent("serviceworker");
 const extId = new URL(worker.url()).host;
 for (const p of context.pages()) if (p.url().includes("setup.html")) await p.close();
 const site = context.pages()[0] ?? (await context.newPage());
-await site.goto(`${base}/inbox.html`);
+await site.goto(`${base}/${firstPage}`);
 const panel = await context.newPage();
 await panel.goto(`chrome-extension://${extId}/sidepanel.html`);
 await panel.waitForFunction(() => "navi" in window);
@@ -166,9 +176,9 @@ async function applySettings(extra) {
 }
 
 let cases = JSON.parse(await readFile("bench/router-cases.json", "utf8"));
-let tasks = JSON.parse(await readFile("bench/tasks.json", "utf8"));
+let tasks = JSON.parse(await readFile(taskFile, "utf8"));
 const memoryCases = JSON.parse(await readFile("bench/memory-cases.json", "utf8"));
-const taskFilter = String(args.tasks ?? "core");
+const taskFilter = String(args.tasks ?? (args["task-file"] ? "all" : "core"));
 if (taskFilter !== "all") {
   const hard = tasks.filter((t) => t.id.startsWith("hard-")).map((t) => t.id);
   const wanted = new Set(taskFilter === "core" ? CORE_TASKS : taskFilter === "hard" ? hard : taskFilter.split(","));
@@ -324,13 +334,17 @@ async function runAgentTask(task) {
   await site.goto(`${base}/${task.site}`);
   await site.click("body", { position: { x: 1, y: 1 } }).catch(() => undefined);
   await panel.evaluate(() => window.navi.resetConversation());
+  if (args["fresh-thread"]) {
+    await panel.evaluate(() => window.navi.run("new conversation", "typed"));
+    await panel.waitForFunction(() => !window.navi.busy, null, { timeout: 30_000 });
+  }
   const before = await panel.evaluate(() => window.navi.metrics.length);
   const started = Date.now();
   let error = null;
   try {
     for (const command of task.commands) {
       await Promise.race([
-        panel.evaluate((c) => window.navi.run(c, "voice"), command),
+        panel.evaluate(([c, s]) => window.navi.run(c, s), [command, source]),
         new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 120_000)),
       ]);
       await panel.waitForFunction(() => !window.navi.busy, null, { timeout: 120_000 });

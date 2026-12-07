@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Corner Shop</title>
+  <meta name="robots" content="noindex">
+  <link rel="stylesheet" href="play.css">
+  <style>
+    body { background: #f7f6f2; }
+    header.top {
+      display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+      padding: 14px 24px; background: #fff; border-bottom: 1px solid #e7e4dc;
+    }
+    .brand { display: flex; align-items: center; gap: 9px; font-weight: 800; font-size: 19px; letter-spacing: -0.01em; color: #0f5e57; }
+    form.search { display: flex; flex: 1; min-width: 220px; max-width: 460px; }
+    form.search input { flex: 1; padding: 9px 12px; border: 1px solid #cfcabd; border-right: 0; border-radius: 10px 0 0 10px; background: #fff; }
+    form.search button { padding: 9px 14px; border: 0; border-radius: 0 10px 10px 0; background: #0f5e57; color: #fff; font-weight: 600; }
+    .cartbtn { margin-left: auto; display: inline-flex; gap: 8px; align-items: center; padding: 9px 14px; border: 1px solid #cfcabd; border-radius: 10px; background: #fff; font-weight: 600; }
+    .cartbtn b { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: #0f5e57; color: #fff; font-size: 12px; }
+    .bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 14px 24px 0; }
+    .bar h1 { font-size: 20px; margin: 0 auto 0 0; }
+    .cats { display: flex; gap: 6px; flex-wrap: wrap; }
+    .cats button { padding: 6px 12px; border: 1px solid #d9d4c7; border-radius: 8px; background: #fff; }
+    .cats button[aria-pressed="true"] { background: #0f5e57; border-color: #0f5e57; color: #fff; }
+    label.sort { display: inline-flex; gap: 6px; align-items: center; color: #57534a; }
+    label.sort select { padding: 6px 8px; border: 1px solid #cfcabd; border-radius: 8px; background: #fff; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; padding: 16px 24px 32px; }
+    .card { display: flex; flex-direction: column; background: #fff; border: 1px solid #e7e4dc; border-radius: 14px; padding: 12px; }
+    .pic { display: grid; place-items: center; aspect-ratio: 4 / 3; border-radius: 10px; background: #f1efe8; color: #0f5e57; margin-bottom: 10px; }
+    .card h2 { font-size: 15px; margin: 0 0 2px; }
+    .card h2 a { text-decoration: none; }
+    .card h2 a:hover { text-decoration: underline; }
+    .stars { color: #8a6a12; font-size: 13px; }
+    .tag { display: inline-block; margin-left: 6px; color: #57534a; font-size: 12px; }
+    .price { font-weight: 800; font-size: 17px; margin: 6px 0 10px; }
+    .add { margin-top: auto; padding: 8px 10px; border: 0; border-radius: 9px; background: #f2c94c; font-weight: 700; color: #2b2300; }
+    .add:hover { background: #e8bb2f; }
+    .none { grid-column: 1 / -1; color: #57534a; }
+    /* The cart, opened from the header. */
+    .drawer { position: fixed; inset: 0 0 0 auto; width: min(380px, 92vw); background: #fff; box-shadow: -12px 0 40px rgba(0,0,0,0.15); padding: 20px; display: flex; flex-direction: column; gap: 10px; }
+    .drawer[hidden] { display: none; }
+    .drawer h2 { margin: 0; font-size: 19px; }
+    .drawer ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+    .drawer li { display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid #eee; }
+    .drawer .rm { border: 0; background: none; color: #57534a; text-decoration: underline; }
+    .drawer .total { display: flex; justify-content: space-between; font-weight: 800; font-size: 17px; margin-top: 6px; }
+    .drawer .row { display: flex; gap: 8px; }
+    .drawer .checkout { flex: 1; padding: 11px; border: 0; border-radius: 10px; background: #0f5e57; color: #fff; font-weight: 700; }
+    .drawer .close { padding: 11px 14px; border: 1px solid #cfcabd; border-radius: 10px; background: #fff; }
+    .done { padding: 40px 24px; text-align: center; }
+  </style>
+</head>
+<body data-home="index.html">
+  <div class="playbar"><a href="index.html">← Navi Playground</a><span>Corner Shop, a made-up store</span><span class="note">Nothing here is real or charged</span></div>
+  <header class="top">
+    <span class="brand"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect width="26" height="26" rx="7" fill="#0f5e57"/><path d="M7 10h12l-1.2 8.5H8.2z M10 10V8.5a3 3 0 0 1 6 0V10" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg>Corner Shop</span>
+    <form class="search" role="search" id="search"><input type="search" name="q" aria-label="Search products" placeholder="Search products"><button>Search</button></form>
+    <button class="cartbtn" id="cartbtn" aria-label="Cart, 0 items">Cart <b id="count">0</b></button>
+  </header>
+  <main id="main">
+    <div class="bar">
+      <h1 id="heading">All products</h1>
+      <div class="cats" role="group" aria-label="Categories"></div>
+      <label class="sort">Sort by <select id="sort">
+        <option value="featured">Featured</option>
+        <option value="low">Price: low to high</option>
+        <option value="high">Price: high to low</option>
+        <option value="rating">Customer rating</option>
+      </select></label>
+    </div>
+    <div class="grid" id="grid"></div>
+  </main>
+  <aside class="drawer" id="drawer" aria-label="Your cart" hidden></aside>
+  <script src="play.js"></script>
+  <script>
+    // Simple line drawings, one per kind of product.
+    const ICONS = {
+      earbuds: '<circle cx="22" cy="24" r="8"/><path d="M22 32v16"/><circle cx="42" cy="24" r="8"/><path d="M42 32v16"/>',
+      headphones: '<path d="M14 36V30a18 18 0 0 1 36 0v6"/><rect x="12" y="34" width="9" height="14" rx="3"/><rect x="43" y="34" width="9" height="14" rx="3"/>',
+      cables: '<path d="M20 16v8c0 8 6 10 12 10s12 2 12 10v4"/><rect x="16" y="8" width="8" height="9" rx="2"/><rect x="40" y="47" width="8" height="9" rx="2"/>',
+      bags: '<path d="M18 24h28v26H18z"/><path d="M24 24v-4a8 8 0 0 1 16 0v4M18 34h28"/>',
+      home: '<path d="M22 50h20M32 50V30M20 18l12-6 12 6-4 12H24z"/>',
+      kitchen: '<path d="M25 12h14v5l-2 4v27a4 4 0 0 1-4 4h-2a4 4 0 0 1-4-4V21l-2-4z"/>',
+    };
+    const products = [
+      { id: "pulse", name: "Pulse Wireless Earbuds", price: 49, rating: 4.1, reviews: 2318, cat: "earbuds", tag: "Wireless" },
+      { id: "arc", name: "Arc Wireless Earbuds", price: 89, rating: 4.7, reviews: 1045, cat: "earbuds", tag: "Wireless" },
+      { id: "pulse-pro", name: "Pulse Pro Earbuds", price: 129, rating: 4.5, reviews: 864, cat: "earbuds", tag: "Noise cancelling" },
+      { id: "studio", name: "Studio Over-Ear Headphones", price: 199, rating: 4.6, reviews: 532, cat: "headphones", tag: "Noise cancelling" },
+      { id: "cable", name: "USB-C Cable, 2 m", price: 12, rating: 4.4, reviews: 3890, cat: "cables", tag: "" },
+      { id: "backpack", name: "Campus Backpack", price: 59, rating: 4.3, reviews: 711, cat: "bags", tag: "Water resistant" },
+      { id: "lamp", name: "Arm Desk Lamp", price: 34, rating: 4.2, reviews: 402, cat: "home", tag: "" },
+      { id: "bottle", name: "Steel Water Bottle", price: 22, rating: 4.8, reviews: 2964, cat: "kitchen", tag: "Keeps cold 24 h" },
+    ];
+    const CATS = [["all", "All"], ["earbuds", "Earbuds"], ["headphones", "Headphones"], ["cables", "Cables"], ["bags", "Bags"], ["home", "Home"], ["kitchen", "Kitchen"]];
+    // What happened, for Navi's tests.
+    window.__play = { query: "", cat: "all", sort: "featured", cart: [], ordered: null };
+    const grid = document.getElementById("grid");
+    const cats = document.querySelector(".cats");
+    cats.innerHTML = CATS.map(([id, label]) => `<button data-cat="${id}" aria-pressed="${id === "all"}">${label}</button>`).join("");
+    cats.querySelectorAll("button").forEach((b) => (b.onclick = () => { __play.cat = b.dataset.cat; render(); }));
+
+    function shown() {
+      const q = __play.query.trim().toLowerCase();
+      let items = products.filter((p) => (__play.cat === "all" || p.cat === __play.cat) &&
+        (!q || q.split(/\s+/).every((w) => `${p.name} ${p.cat} ${p.tag}`.toLowerCase().includes(w.replace(/s$/, "")))));
+      const by = { low: (a, b) => a.price - b.price, high: (a, b) => b.price - a.price, rating: (a, b) => b.rating - a.rating }[__play.sort];
+      return by ? [...items].sort(by) : items;
+    }
+    function render() {
+      cats.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.cat === __play.cat)));
+      document.getElementById("heading").textContent = __play.query ? `Results for “${__play.query}”` : (CATS.find(([id]) => id === __play.cat)[1] === "All" ? "All products" : CATS.find(([id]) => id === __play.cat)[1]);
+      const items = shown();
+      grid.innerHTML = items.map((p) => `<article class="card">
+          <div class="pic"><svg width="64" height="64" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" aria-hidden="true">${ICONS[p.cat]}</svg></div>
+          <h2><a href="#${p.id}">${p.name}</a></h2>
+          <div class="stars" aria-label="Rated ${p.rating} out of 5, ${p.reviews.toLocaleString()} reviews">★ ${p.rating} <span>(${p.reviews.toLocaleString()})</span>${p.tag ? `<span class="tag">${p.tag}</span>` : ""}</div>
+          <p class="price">$${p.price}</p>
+          <button class="add" data-id="${p.id}" aria-label="Add ${p.name} to cart">Add to cart</button>
+        </article>`).join("") || `<p class="none">No products match “${__play.query}”.</p>`;
+      grid.querySelectorAll(".add").forEach((b) => (b.onclick = () => add(b.dataset.id)));
+    }
+    function add(id) {
+      const line = __play.cart.find((l) => l.id === id);
+      if (line) line.qty += 1;
+      else __play.cart.push({ id, qty: 1 });
+      updateCount();
+      toast(`Added ${products.find((p) => p.id === id).name} to your cart`);
+    }
+    function updateCount() {
+      const n = __play.cart.reduce((s, l) => s + l.qty, 0);
+      document.getElementById("count").textContent = String(n);
+      document.getElementById("cartbtn").setAttribute("aria-label", `Cart, ${n} item${n === 1 ? "" : "s"}`);
+      if (!drawer.hidden) openCart();
+    }
+    const drawer = document.getElementById("drawer");
+    function openCart() {
+      const total = __play.cart.reduce((s, l) => s + l.qty * products.find((p) => p.id === l.id).price, 0);
+      drawer.hidden = false;
+      drawer.innerHTML = `<h2>Your cart</h2>${__play.cart.length ? `<ul>${__play.cart.map((l) => {
+        const p = products.find((x) => x.id === l.id);
+        return `<li><span>${p.name}${l.qty > 1 ? ` × ${l.qty}` : ""}</span><span>$${p.price * l.qty}</span><button class="rm" data-id="${p.id}" aria-label="Remove ${p.name}">Remove</button></li>`;
+      }).join("")}</ul><div class="total"><span>Total</span><span>$${total}</span></div>
+        <div class="row"><button class="checkout" id="checkout">Place order</button><button class="close" id="close">Close</button></div>`
+        : `<p>Your cart is empty.</p><div class="row"><button class="close" id="close">Close</button></div>`}`;
+      drawer.querySelectorAll(".rm").forEach((b) => (b.onclick = () => { __play.cart = __play.cart.filter((l) => l.id !== b.dataset.id); updateCount(); }));
+      document.getElementById("close").onclick = () => (drawer.hidden = true);
+      const checkout = document.getElementById("checkout");
+      if (checkout) checkout.onclick = () => {
+        __play.ordered = { items: __play.cart.map((l) => ({ ...l })), total };
+        __play.cart = [];
+        updateCount();
+        drawer.hidden = true;
+        document.getElementById("main").innerHTML = `<div class="done"><h1>Order placed</h1><p>Thanks! This is a made-up shop, so nothing was charged and nothing will arrive.</p><p><a href="shop.html">Keep shopping</a></p></div>`;
+      };
+    }
+    document.getElementById("cartbtn").onclick = () => (drawer.hidden ? openCart() : (drawer.hidden = true));
+    document.getElementById("search").onsubmit = (e) => { e.preventDefault(); __play.query = e.target.q.value; __play.cat = "all"; render(); };
+    document.getElementById("sort").onchange = (e) => { __play.sort = e.target.value; render(); };
+    render();
+  </script>
+</body>
+</html>

@@ -1,0 +1,39 @@
+/* Shared base for the playground's made-up sites. Each site adds its own look on top. */
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  font: 400 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: #16161d;
+  background: #fff;
+  -webkit-font-smoothing: antialiased;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+a { color: inherit; }
+:focus-visible { outline: 3px solid #6d5dfc; outline-offset: 2px; }
+
+/* The thin strip above every made-up site: where you are and the way home. */
+.playbar {
+  display: flex; align-items: center; gap: 12px;
+  padding: 6px 16px;
+  background: #12121c; color: #c9c9d9;
+  font-size: 13px;
+}
+.playbar a { color: #fff; text-decoration: none; font-weight: 600; }
+.playbar a:hover { text-decoration: underline; }
+.playbar .note { margin-left: auto; color: #8d8fa6; }
+
+.toast {
+  position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 12px);
+  background: #16161d; color: #fff;
+  padding: 10px 18px; border-radius: 10px;
+  font-weight: 600;
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.2s, transform 0.2s;
+}
+.toast[data-shown="true"] { opacity: 1; transform: translate(-50%, 0); }
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}

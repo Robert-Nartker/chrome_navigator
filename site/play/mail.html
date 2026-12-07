@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inbox · Mailroom</title>
+  <meta name="robots" content="noindex">
+  <link rel="stylesheet" href="play.css">
+  <style>
+    body { background: #f4f6fb; }
+    .app { display: grid; grid-template-columns: 210px minmax(0, 1fr); min-height: calc(100vh - 31px); }
+    .side { padding: 18px 14px; border-right: 1px solid #e3e6ef; background: #fff; }
+    .brand { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 18px; margin: 0 6px 18px; }
+    .brand svg { flex: none; }
+    .compose {
+      display: block; width: 100%; padding: 11px 14px; border: 0; border-radius: 12px;
+      background: #2b59d9; color: #fff; font-weight: 600; text-align: left;
+    }
+    .compose:hover { background: #2149b8; }
+    .folders { list-style: none; padding: 0; margin: 16px 0 0; }
+    .folders button {
+      display: flex; justify-content: space-between; width: 100%;
+      padding: 8px 12px; border: 0; border-radius: 9px; background: none; text-align: left;
+    }
+    .folders button[aria-current="true"] { background: #e6ecfd; color: #1d3f9e; font-weight: 600; }
+    .folders button:hover { background: #eef1f8; }
+    main { padding: 18px 22px; min-width: 0; }
+    h1 { font-size: 20px; margin: 4px 0 14px; }
+    .list { background: #fff; border: 1px solid #e3e6ef; border-radius: 12px; overflow: hidden; }
+    .row {
+      display: grid; grid-template-columns: 170px minmax(0, 1fr) 64px; gap: 14px; align-items: baseline;
+      width: 100%; padding: 13px 16px; border: 0; border-bottom: 1px solid #edf0f6; background: #fff; text-align: left;
+    }
+    .row:last-child { border-bottom: 0; }
+    .row:hover { background: #f6f8fd; }
+    .row.unread .from, .row.unread .subject { font-weight: 700; }
+    .row .from { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .row .line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #5d6478; }
+    .row .subject { color: #16161d; }
+    .row .when { color: #7b8194; font-size: 13px; text-align: right; }
+    .empty { padding: 28px; color: #6b7185; text-align: center; }
+    .msg { background: #fff; border: 1px solid #e3e6ef; border-radius: 12px; padding: 20px 24px; max-width: 760px; }
+    .msg .tools { display: flex; gap: 8px; margin-bottom: 14px; }
+    .msg h1 { margin: 0 0 6px; }
+    .msg .meta { color: #5d6478; margin: 0 0 16px; }
+    .msg .body p { margin: 0 0 10px; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px;
+      border: 1px solid #d5dae7; border-radius: 9px; background: #fff; font-weight: 600;
+    }
+    .btn:hover { background: #f3f5fa; }
+    .btn.primary { background: #2b59d9; border-color: #2b59d9; color: #fff; }
+    .btn.primary:hover { background: #2149b8; }
+    .icon-btn { padding: 8px 10px; }
+    .reply { margin-top: 18px; border-top: 1px solid #edf0f6; padding-top: 16px; }
+    .field { display: grid; gap: 4px; margin-bottom: 10px; }
+    .field span { font-size: 13px; color: #5d6478; font-weight: 600; }
+    .field input, textarea { width: 100%; padding: 9px 11px; border: 1px solid #cfd5e3; border-radius: 9px; background: #fff; }
+    textarea { min-height: 130px; resize: vertical; }
+  </style>
+</head>
+<body data-home="index.html">
+  <div class="playbar"><a href="index.html">← Navi Playground</a><span>Mailroom, a made-up email app</span><span class="note">Nothing here is real or sent anywhere</span></div>
+  <div class="app">
+    <aside class="side">
+      <div class="brand">
+        <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect width="26" height="26" rx="7" fill="#2b59d9"/><path d="M6 9l7 5 7-5M6 8.5h14v10H6z" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg>
+        Mailroom
+      </div>
+      <button class="compose" id="compose">Compose</button>
+      <ul class="folders" aria-label="Folders">
+        <li><button data-folder="inbox" aria-current="true"><span>Inbox</span><span id="unread"></span></button></li>
+        <li><button data-folder="sent"><span>Sent</span></button></li>
+        <li><button data-folder="trash"><span>Trash</span></button></li>
+      </ul>
+    </aside>
+    <main id="main"></main>
+  </div>
+  <script src="play.js"></script>
+  <script>
+    const emails = [
+      { id: "sarah", from: "Sarah Chen", email: "sarah.chen@example.com", when: "4:12 PM", subject: "Gala tonight?",
+        body: ["Hey! Are you still coming to the research gala tonight? It starts at 7.", "Save me a seat if you get there first.", "Sarah"] },
+      { id: "prof", from: "Prof. Alan Pritchard", email: "pritchard@example.edu", when: "1:05 PM", subject: "Poster printing deadline",
+        body: ["Reminder: final posters must be sent to the print shop by Thursday at noon.", "Please use the 48 by 36 inch template."] },
+      { id: "intern", from: "Nimbus Labs Recruiting", email: "recruiting@example.com", when: "11:30 AM", subject: "Your internship onboarding",
+        body: ["Welcome aboard! Please complete your onboarding documents before your start date on January 12."] },
+      { id: "package", from: "Parcel Tracker", email: "updates@example.com", when: "9:48 AM", subject: "Your package is out for delivery",
+        body: ["Your order of 1 desk lamp is out for delivery and should arrive by 8 PM today."] },
+      { id: "promo", from: "Taco Town", email: "deals@example.com", when: "Yesterday", subject: "Free guac all week",
+        body: ["Show this email at any Taco Town for free guacamole with any entrée. Offer ends Sunday."] },
+    ];
+    // What happened, for Navi's tests (the same idea as NaviBench's pages).
+    window.__play = { opened: null, replies: {}, sent: [], deleted: [], drafts: [] };
+    const state = { folder: "inbox", read: new Set() };
+    const main = document.getElementById("main");
+    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+    function setFolder(name) {
+      state.folder = name;
+      document.querySelectorAll(".folders button").forEach((b) => b.setAttribute("aria-current", String(b.dataset.folder === name)));
+      render();
+    }
+    function render() {
+      const live = emails.filter((e) => !__play.deleted.includes(e.id));
+      const unread = live.filter((e) => !state.read.has(e.id)).length;
+      document.getElementById("unread").textContent = unread ? String(unread) : "";
+      if (state.folder === "sent") {
+        main.innerHTML = `<h1>Sent</h1><div class="list">${__play.sent.length ? __play.sent.map((s) =>
+          `<div class="row"><span class="from">To: ${esc(s.to)}</span><span class="line"><span class="subject">${esc(s.subject)}</span> · ${esc(s.text)}</span><span class="when">Now</span></div>`).join("")
+          : `<p class="empty">Nothing sent yet.</p>`}</div>`;
+        return;
+      }
+      const shown = state.folder === "trash" ? emails.filter((e) => __play.deleted.includes(e.id)) : live;
+      main.innerHTML = `<h1>${state.folder === "trash" ? "Trash" : "Inbox"}</h1><div class="list">${shown.length ? shown.map((e) =>
+        `<button class="row${state.read.has(e.id) ? "" : " unread"}" data-id="${e.id}"><span class="from">${esc(e.from)}</span><span class="line"><span class="subject">${esc(e.subject)}</span> · ${esc(e.body[0])}</span><span class="when">${esc(e.when)}</span></button>`).join("")
+        : `<p class="empty">${state.folder === "trash" ? "Trash is empty." : "You're all caught up."}</p>`}</div>`;
+      main.querySelectorAll(".row[data-id]").forEach((r) => r.addEventListener("click", () => open(r.dataset.id)));
+    }
+    function open(id) {
+      const e = emails.find((x) => x.id === id);
+      __play.opened = id;
+      state.read.add(id);
+      main.innerHTML = `<article class="msg">
+        <div class="tools">
+          <button class="btn icon-btn" id="back" aria-label="Back to inbox">←</button>
+          <button class="btn" id="reply">Reply</button>
+          <button class="btn" id="forward">Forward</button>
+          <button class="btn icon-btn" id="del" aria-label="Delete"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4h10M6 4V2.5h4V4M4.5 4l.7 9.5h5.6l.7-9.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>
+        </div>
+        <h1>${esc(e.subject)}</h1>
+        <p class="meta"><b>${esc(e.from)}</b> &lt;${esc(e.email)}&gt; · ${esc(e.when)}</p>
+        <div class="body">${e.body.map((p) => `<p>${esc(p)}</p>`).join("")}</div>
+        <div class="reply" id="replybox" hidden>
+          <label class="field"><span>Reply to ${esc(e.from)}</span><textarea id="replytext"></textarea></label>
+          <button class="btn primary" id="send">Send</button>
+          <button class="btn" id="discard">Discard</button>
+        </div>
+      </article>`;
+      document.getElementById("back").onclick = () => setFolder("inbox");
+      document.getElementById("reply").onclick = () => {
+        document.getElementById("replybox").hidden = false;
+        document.getElementById("replytext").focus();
+      };
+      document.getElementById("forward").onclick = () => compose({ subject: `Fwd: ${e.subject}`, text: `\n\n---\n${e.body.join("\n")}` });
+      document.getElementById("del").onclick = () => {
+        __play.deleted.push(id);
+        setFolder("inbox");
+        toast("Moved to Trash");
+      };
+      const text = document.getElementById("replytext");
+      text.addEventListener("input", () => (__play.replies[id] = text.value));
+      document.getElementById("discard").onclick = () => { text.value = ""; __play.replies[id] = ""; document.getElementById("replybox").hidden = true; };
+      document.getElementById("send").onclick = () => {
+        if (!text.value.trim()) return toast("Write something first");
+        __play.sent.push({ id, to: e.from, subject: `Re: ${e.subject}`, text: text.value.trim() });
+        setFolder("inbox");
+        toast("Message sent");
+      };
+    }
+    function compose(prefill = {}) {
+      __play.opened = "compose";
+      main.innerHTML = `<form class="msg" id="form">
+        <h1>New message</h1>
+        <label class="field"><span>To</span><input id="to" autocomplete="off" value="${esc(prefill.to ?? "")}"></label>
+        <label class="field"><span>Subject</span><input id="subject" autocomplete="off" value="${esc(prefill.subject ?? "")}"></label>
+        <label class="field"><span>Message</span><textarea id="body">${esc(prefill.text ?? "")}</textarea></label>
+        <button class="btn primary" id="send">Send</button>
+        <button class="btn" type="button" id="cancel">Discard</button>
+      </form>`;
+      const draft = {};
+      __play.drafts.push(draft);
+      for (const f of ["to", "subject", "body"]) document.getElementById(f).addEventListener("input", (ev) => (draft[f] = ev.target.value));
+      document.getElementById("cancel").onclick = () => setFolder("inbox");
+      document.getElementById("form").onsubmit = (ev) => {
+        ev.preventDefault();
+        const to = document.getElementById("to").value.trim();
+        if (!to) return toast("Add someone to send it to");
+        __play.sent.push({ id: "new", to, subject: document.getElementById("subject").value.trim() || "(no subject)", text: document.getElementById("body").value.trim() });
+        setFolder("inbox");
+        toast("Message sent");
+      };
+      document.getElementById("to").focus();
+    }
+    document.getElementById("compose").onclick = () => compose();
+    document.querySelectorAll(".folders button").forEach((b) => (b.onclick = () => setFolder(b.dataset.folder)));
+    render();
+  </script>
+</body>
+</html>
