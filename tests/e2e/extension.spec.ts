@@ -240,12 +240,14 @@ test("an icon's name inside a link or button names it, as screen readers read it
   await site.evaluate(() => {
     document.body.innerHTML = `<a href="vote?id=1&how=up" id="up"><div class="votearrow" title="upvote"></div></a>
       <button id="search"><svg aria-label="Search" width="16" height="16"><circle cx="8" cy="8" r="6"/></svg></button>
-      <button id="hidden-label"><span aria-hidden="true" title="decoration"></span>Close</button>`;
+      <button id="hidden-label"><span aria-hidden="true" title="decoration"></span>Close</button>
+      <a href="#menu" id="wrapped"><span aria-hidden="true"><i title="decoration"></i></span><i title="Menu"></i></a>`;
     for (const el of document.querySelectorAll<HTMLElement>("a, button")) el.style.cssText = "display:inline-block;width:20px;height:20px";
   });
   const snap = await snapshotFromPanel(panel);
   const names = snap.elements.map((e) => e.name);
-  expect(names).toEqual(expect.arrayContaining(["upvote", "Search", "Close"]));
+  expect(names).toEqual(expect.arrayContaining(["upvote", "Search", "Close", "Menu"]));
+  expect(names).not.toContain("decoration");
 });
 
 test("click by label and by number", async ({ panel, site }) => {
