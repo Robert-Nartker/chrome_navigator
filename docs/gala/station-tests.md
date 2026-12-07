@@ -51,7 +51,7 @@ The machine running these tests could reach Wikipedia, Hacker News and PyPI, so 
 | Set | Result | Notes |
 |---|---|---|
 | `real-tasks.json`: search, open sections and articles, comments, pages of stories, questions (AI and built-in) | 20/20 | 10 tasks × 2 |
-| `real-tasks-hard.json`: find an article, dark mode, text size, edit history, a two-part request, upvoting without an account | 19/20 before the fix, then 3/3 on the failed one | The miss found a bug: "look up giant pandas and tell me what they eat" searched for the whole sentence (fixed) |
+| `real-tasks-hard.json`: find an article, dark mode, text size, edit history, a two-part request, upvoting without an account | 18/20 before the fix (judged by behavior), then 3/3 on the failed task | Both misses were one bug: "look up giant pandas and tell me what they eat" searched for the whole sentence (fixed). The upvote task's first check was wrong; Navi rightly said it needs a login |
 | `real-structure.json`: next and previous heading, go to a section, read it, list links, the search field, main content, "where am I" | 11/11, all instant, no AI | The screen reader features on a real article |
 | "Click main menu", "click tools" on Wikipedia | 4/4, 0.1 s | Failed before today's see-through checkbox fix |
 
