@@ -7,7 +7,7 @@ const dir = path.resolve("docs/gala/print");
 const sandboxChromium = "/opt/pw-browsers/chromium";
 const browser = await chromium.launch(existsSync(sandboxChromium) ? { executablePath: sandboxChromium } : {});
 const page = await browser.newPage();
-for (const name of ["try-card", "table-sign"]) {
+for (const name of ["try-card", "table-sign", "presenter-card"]) {
   await page.goto(`file://${path.join(dir, `${name}.html`)}`);
   await page.evaluate(() => document.fonts.ready);
   await page.pdf({ path: path.join(dir, `${name}.pdf`), preferCSSPageSize: true, printBackground: true });
