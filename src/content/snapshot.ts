@@ -143,6 +143,11 @@ export function accessibleName(el: Element): string {
   if (svgTitle) return svgTitle;
   const title = collapse(el.getAttribute("title"));
   if (title) return title;
+  // An icon inside that carries the name, as screen readers read it: Hacker News's upvote arrow
+  // (<a><div title="upvote"></div></a>), a button holding <svg aria-label="Search">.
+  const icon = el.querySelector("[aria-label]:not([aria-hidden=true]), [title]:not([aria-hidden=true])");
+  const iconName = collapse(icon?.getAttribute("aria-label") || icon?.getAttribute("title"));
+  if (iconName) return iconName;
   const name = collapse(el.getAttribute("name"));
   return name;
 }

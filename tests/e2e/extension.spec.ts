@@ -236,6 +236,18 @@ test("reading a page with many articles (a feed, a product grid) reads them all;
   expect(post).not.toContain("Blog menu");
 });
 
+test("an icon's name inside a link or button names it, as screen readers read it (Hacker News's upvote arrows)", async ({ panel, site }) => {
+  await site.evaluate(() => {
+    document.body.innerHTML = `<a href="vote?id=1&how=up" id="up"><div class="votearrow" title="upvote"></div></a>
+      <button id="search"><svg aria-label="Search" width="16" height="16"><circle cx="8" cy="8" r="6"/></svg></button>
+      <button id="hidden-label"><span aria-hidden="true" title="decoration"></span>Close</button>`;
+    for (const el of document.querySelectorAll<HTMLElement>("a, button")) el.style.cssText = "display:inline-block;width:20px;height:20px";
+  });
+  const snap = await snapshotFromPanel(panel);
+  const names = snap.elements.map((e) => e.name);
+  expect(names).toEqual(expect.arrayContaining(["upvote", "Search", "Close"]));
+});
+
 test("click by label and by number", async ({ panel, site }) => {
   await run(panel, "click sign in");
   await expect(site.locator("#result")).toHaveText("signed in");
