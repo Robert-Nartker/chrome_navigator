@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1450 640" font-family="IBM Plex Sans, sans-serif">
+  <!-- How a spoken command flows. Three columns; local steps in indigo, AI steps in violet. -->
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#312e81"/></marker>
+    <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#6d28d9"/></marker>
+  </defs>
+  <style>
+    .box { fill: #fff; stroke: #312e81; stroke-width: 3; }
+    .ai { fill: #f5f0ff; stroke: #6d28d9; }
+    .fill { fill: #312e81; stroke: #312e81; }
+    .t { font-size: 33px; font-weight: 700; fill: #0d0d18; }
+    .s { font-size: 25px; fill: #3f3f56; }
+    .w { fill: #fff; }
+    .e { stroke: #312e81; stroke-width: 3; fill: none; marker-end: url(#a); }
+    .eg { stroke: #6d28d9; stroke-width: 3; fill: none; marker-end: url(#g); }
+    .l { font-size: 23px; fill: #3f3f56; font-style: italic; }
+    .n { font-size: 22px; font-weight: 700; fill: #6b6b80; letter-spacing: 1px; }
+  </style>
+
+  <!-- Row 1: the speech pipeline -->
+  <rect class="box" x="2" y="12" width="396" height="128" rx="14"/>
+  <text class="n" x="22" y="44">1</text>
+  <text class="t" x="200" y="68" text-anchor="middle">Microphone</text>
+  <text class="s" x="200" y="104" text-anchor="middle">a speech detector (Silero VAD)</text>
+  <text class="s" x="200" y="130" text-anchor="middle">cuts each spoken phrase</text>
+
+  <rect class="box" x="527" y="12" width="396" height="128" rx="14"/>
+  <text class="n" x="547" y="44">2</text>
+  <text class="t" x="725" y="68" text-anchor="middle">Speech recognizer</text>
+  <text class="s" x="725" y="104" text-anchor="middle">NVIDIA Parakeet or Chrome's</text>
+  <text class="s" x="725" y="130" text-anchor="middle">on-device recognizer</text>
+
+  <rect class="box" x="1052" y="12" width="396" height="128" rx="14"/>
+  <text class="n" x="1072" y="44">3</text>
+  <text class="t" x="1250" y="68" text-anchor="middle">Fast-path parser</text>
+  <text class="s" x="1250" y="104" text-anchor="middle">rules + common mishearings</text>
+  <text class="s" x="1250" y="130" text-anchor="middle">median 33 ms · no AI</text>
+
+  <path class="e" d="M398 76 H523"/>
+  <path class="e" d="M923 76 H1048"/>
+
+  <!-- Row 2 -->
+  <rect class="box fill" x="527" y="250" width="396" height="128" rx="14"/>
+  <text class="t w" x="725" y="304" text-anchor="middle">Browser action</text>
+  <text class="s w" x="725" y="340" text-anchor="middle" style="fill:#dcdaf7">click · type · scroll · read</text>
+
+  <rect class="box ai" x="1052" y="250" width="396" height="128" rx="14"/>
+  <text class="n" x="1072" y="282">4</text>
+  <text class="t" x="1250" y="300" text-anchor="middle">Router (LLM)</text>
+  <text class="s" x="1250" y="336" text-anchor="middle">small model, reasoning off;</text>
+  <text class="s" x="1250" y="364" text-anchor="middle">background talk is ignored</text>
+
+  <path class="e" d="M1090 140 L905 246"/>
+  <text class="l" x="940" y="182" text-anchor="end">known command</text>
+  <path class="e" d="M1250 140 V246"/>
+  <text class="l" x="1262" y="205">anything else</text>
+  <path class="eg" d="M1052 314 H927"/>
+  <text class="l" x="990" y="292" text-anchor="middle">reworded</text>
+  <text class="l" x="990" y="350" text-anchor="middle">command</text>
+
+  <!-- Row 3 -->
+  <rect class="box" x="527" y="490" width="396" height="128" rx="14"/>
+  <text class="t" x="725" y="544" text-anchor="middle">Spoken reply</text>
+  <text class="s" x="725" y="580" text-anchor="middle">Kokoro voice + page caption</text>
+
+  <rect class="box ai" x="1052" y="490" width="396" height="128" rx="14"/>
+  <text class="n" x="1072" y="522">5</text>
+  <text class="t" x="1250" y="540" text-anchor="middle">Agent (LLM + tools)</text>
+  <text class="s" x="1250" y="576" text-anchor="middle">sees buttons' and links' names,</text>
+  <text class="s" x="1250" y="604" text-anchor="middle">not the page's text</text>
+
+  <path class="e" d="M725 378 V486"/>
+  <path class="eg" d="M1250 378 V486"/>
+  <text class="l" x="1262" y="440">real request</text>
+  <path class="eg" d="M1052 540 C 960 540 905 470 893 382"/>
+  <text class="l" x="815" y="440" text-anchor="middle">tool calls;</text>
+  <text class="l" x="815" y="466" text-anchor="middle">new page</text>
+  <text class="l" x="815" y="492" text-anchor="middle">snapshot</text>
+
+  <!-- Legend -->
+  <rect x="2" y="250" width="396" height="368" rx="14" fill="#f7f7fb" stroke="#d9d9e6" stroke-width="2"/>
+  <rect x="30" y="282" width="42" height="30" rx="7" fill="#fff" stroke="#312e81" stroke-width="3"/>
+  <text class="s" x="88" y="306">runs on the computer</text>
+  <rect x="30" y="334" width="42" height="30" rx="7" fill="#f5f0ff" stroke="#6d28d9" stroke-width="3"/>
+  <text class="s" x="88" y="350">AI: cloud (zero data</text>
+  <text class="s" x="88" y="377">retention) or Gemini Nano</text>
+  <text class="s" x="88" y="404">on the computer</text>
+  <line x1="30" y1="440" x2="370" y2="440" stroke="#d9d9e6" stroke-width="2"/>
+  <text class="s" x="30" y="490" style="fill:#0d0d18;font-weight:600">Each command stops at</text>
+  <text class="s" x="30" y="522" style="fill:#0d0d18;font-weight:600">the first step that can</text>
+  <text class="s" x="30" y="554" style="fill:#0d0d18;font-weight:600">handle it.</text>
+</svg>
