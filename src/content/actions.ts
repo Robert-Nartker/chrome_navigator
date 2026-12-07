@@ -357,10 +357,41 @@ function mainContent(): HTMLElement {
   return main;
 }
 
+/** Navigation, menus, toolbars, tab lists and search boxes: around the content, not part of it. */
+const NOT_CONTENT = "nav, [role=navigation], [role=menu], [role=menubar], [role=toolbar], [role=tablist], [role=search]";
+
+/**
+ * The text of `root` without the menus around its content. On Wikipedia "read this page" began with
+ * "110 languages, Article, Talk, Read, View source, View history, Save, Tools, Appearance, Text, Small,
+ * Standard, Large…" before the article.
+ */
+function readableText(root: HTMLElement): string {
+  let text = root.innerText ?? "";
+  const skip: string[] = [];
+  for (const el of root.querySelectorAll<HTMLElement>(NOT_CONTENT)) {
+    // Inside another one: that one's text goes as a whole.
+    const outer = el.parentElement?.closest(NOT_CONTENT);
+    if (outer && root.contains(outer)) continue;
+    const t = (el.innerText ?? "").trim();
+    // Long enough to be the menu itself, not a word that also appears in the content.
+    if (t.length >= 12) skip.push(t);
+  }
+  // A menu's toggle, a checkbox styled as a button: Wikipedia's "110 languages" and "Tools".
+  for (const toggle of root.querySelectorAll<HTMLInputElement>("input[type=checkbox][role=button], input[type=checkbox][aria-haspopup]")) {
+    for (const label of toggle.labels ?? []) {
+      const t = label.innerText.trim();
+      if (t.length >= 3) skip.push(t);
+    }
+  }
+  // The menus come before the content they surround, so their first occurrence is theirs.
+  for (const t of skip) text = text.replace(t, "");
+  return text;
+}
+
 export function readPage(maxChars: number): string {
   const selection = window.getSelection()?.toString().trim();
   if (selection) return selection.slice(0, maxChars);
-  const text = (mainContent().innerText ?? "").replace(/\n{3,}/g, "\n\n").trim();
+  const text = readableText(mainContent()).replace(/[ \t]*\n[ \t]*(?:\n[ \t]*)+/g, "\n\n").trim();
   return text.length > maxChars ? `${text.slice(0, maxChars)}\n[truncated]` : text;
 }
 

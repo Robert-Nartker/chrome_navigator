@@ -233,6 +233,21 @@ test("reading a page with many articles (a feed, a product grid) reads them all;
       <article><p>${"Card one text. ".repeat(10)}</p></article><article><p>Card two.</p></article></main>`;
   });
   expect(await read()).toContain("Story body.");
+  // Wikipedia's shape: menus, tabs, a toolbar and a menu toggle around the article, all inside main.
+  await site.evaluate(() => {
+    document.body.innerHTML = `<main><h1>Red panda</h1>
+      <input type="checkbox" id="lang" role="button" aria-haspopup="true"><label for="lang">110 languages</label>
+      <nav aria-label="Namespaces"><a href="#">Article</a> <a href="#">Talk</a></nav>
+      <div role="toolbar" aria-label="Views"><a href="#">Read</a> <a href="#">View source</a> <a href="#">View history</a></div>
+      <div role="search"><input aria-label="Search"><button>Search Wikipedia</button></div>
+      <div id="content"><p>From Wikipedia, the free encyclopedia.</p><p>The red panda is a small mammal. It eats bamboo.</p>
+      <p>Read more about its history.</p></div></main>`;
+  });
+  const wiki = await read();
+  expect(wiki).toMatch(/^Red panda\s+From Wikipedia, the free encyclopedia\./);
+  for (const menu of ["110 languages", "View source", "Search Wikipedia", "Talk"]) expect(wiki).not.toContain(menu);
+  // Words the menus share with the article stay in the article.
+  expect(wiki).toContain("Read more about its history.");
   // A blog post whose comments are articles inside it: the post and its comments.
   await site.evaluate(() => {
     document.body.innerHTML = `<nav>Blog menu</nav><article><h1>Post</h1><p>Post body.</p><section><article><p>A comment</p></article><article><p>Another comment</p></article></section></article>`;
