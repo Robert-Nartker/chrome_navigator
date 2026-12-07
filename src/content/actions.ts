@@ -337,14 +337,28 @@ export function selectOption(el: Element, option: string): string {
   return `selected ${match.text.trim()}`;
 }
 
+/**
+ * The part of the page worth reading: the story when there is one (an article, with any comments inside
+ * it), otherwise the main content or the whole page. Feeds and shops mark every post or product as an
+ * article; picking the first of those read the AI one product of a grid.
+ */
+function mainContent(): HTMLElement {
+  const articles = Array.from(document.querySelectorAll<HTMLElement>("article")).filter((a) => !a.parentElement?.closest("article"));
+  const length = (el: HTMLElement) => (el.innerText ?? "").length;
+  if (articles.length === 1) return articles[0];
+  if (articles.length > 1) {
+    // A story with small related-story cards beside it: the story, when it's most of the articles' text.
+    const total = articles.reduce((sum, a) => sum + length(a), 0);
+    const longest = articles.reduce((a, b) => (length(b) > length(a) ? b : a));
+    if (length(longest) > 0.7 * total) return longest;
+  }
+  return document.querySelector<HTMLElement>("main, [role=main]") ?? document.body;
+}
+
 export function readPage(maxChars: number): string {
   const selection = window.getSelection()?.toString().trim();
   if (selection) return selection.slice(0, maxChars);
-  const main =
-    document.querySelector("article") ??
-    document.querySelector("main, [role=main]") ??
-    document.body;
-  const text = ((main as HTMLElement).innerText ?? "").replace(/\n{3,}/g, "\n\n").trim();
+  const text = (mainContent().innerText ?? "").replace(/\n{3,}/g, "\n\n").trim();
   return text.length > maxChars ? `${text.slice(0, maxChars)}\n[truncated]` : text;
 }
 

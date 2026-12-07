@@ -198,6 +198,44 @@ test("snapshot names elements like a screen reader and hides passwords", async (
   expect(snap.elements.find((e) => e.name === "Open card")?.role).toBe("clickable");
 });
 
+test("reading a page with many articles (a feed, a product grid) reads them all; a story with related cards reads the story", async ({ panel, site }) => {
+  const read = () =>
+    panel.evaluate(async () => {
+      const tabs = await chrome.tabs.query({});
+      const web = tabs.filter((t) => t.url?.startsWith("http")).sort((a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0));
+      const res = await chrome.tabs.sendMessage(web[0].id!, { kind: "readPage", maxChars: 8000 });
+      return res.text as string;
+    });
+  // A shop's grid: each product is an article. The AI saw only the first and said the page had one product.
+  await site.evaluate(() => {
+    document.body.innerHTML = `<header>Corner Shop</header><main><h1>Earbuds</h1>${["Pulse, rated 4.1", "Arc, rated 4.7", "Pulse Pro, rated 4.5"]
+      .map((n) => `<article><h2>${n}</h2><p>In stock</p></article>`)
+      .join("")}</main>`;
+  });
+  const grid = await read();
+  for (const item of ["Pulse, rated 4.1", "Arc, rated 4.7", "Pulse Pro, rated 4.5"]) expect(grid).toContain(item);
+  // A feed with no main element: all of it.
+  await site.evaluate(() => {
+    document.body.innerHTML = ["First post", "Second post", "Third post"].map((n) => `<article><p>${n}</p></article>`).join("");
+  });
+  expect(await read()).toMatch(/First post[\s\S]*Second post[\s\S]*Third post/);
+  // One story, with small related-story cards beside it: the story, without the site's menu.
+  await site.evaluate(() => {
+    document.body.innerHTML = `<nav>Home Sports Weather</nav><article><h1>The story</h1><p>${"Long story text. ".repeat(40)}</p></article>
+      <aside><article><h3>Related one</h3></article><article><h3>Related two</h3></article></aside>`;
+  });
+  const story = await read();
+  expect(story).toContain("Long story text.");
+  expect(story).not.toContain("Home Sports Weather");
+  // A blog post whose comments are articles inside it: the post and its comments.
+  await site.evaluate(() => {
+    document.body.innerHTML = `<nav>Blog menu</nav><article><h1>Post</h1><p>Post body.</p><section><article><p>A comment</p></article><article><p>Another comment</p></article></section></article>`;
+  });
+  const post = await read();
+  expect(post).toMatch(/Post body\.[\s\S]*A comment[\s\S]*Another comment/);
+  expect(post).not.toContain("Blog menu");
+});
+
 test("click by label and by number", async ({ panel, site }) => {
   await run(panel, "click sign in");
   await expect(site.locator("#result")).toHaveText("signed in");
