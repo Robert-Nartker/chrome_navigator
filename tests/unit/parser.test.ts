@@ -434,3 +434,31 @@ describe("Navi's window", () => {
     expect(parseCommand("unpin tab")).toEqual({ type: "pinTab", pinned: false });
   });
 });
+
+describe("a request with a second instruction goes to the AI whole", () => {
+  it("doesn't run the first command and drop or search for the rest", () => {
+    for (const said of [
+      "look up giant pandas and tell me what they eat",
+      "search youtube for lofi and play the first one",
+      "google best pizza near me and open the first result",
+      "search for standing desks and compare the top three",
+      "search wikipedia for red pandas then read me the summary",
+      "look up the weather and tell me if I need an umbrella",
+      "search amazon for earbuds and add the cheapest to my cart",
+      "scroll down and click the first link",
+      "scroll down and then go to the comments",
+      "go to the top and read the first paragraph",
+    ]) expect(parseCommand(said), said).toBeNull();
+  });
+
+  it("keeps commands where “and” is part of what was said", () => {
+    expect(parseCommand("search for rock and roll")).toMatchObject({ type: "search", query: "rock and roll" });
+    expect(parseCommand("look up dungeons and dragons")).toMatchObject({ type: "search", query: "dungeons and dragons" });
+    expect(parseCommand("search youtube for tom and jerry")).toMatchObject({ type: "search", query: "tom and jerry", engine: "youtube" });
+    expect(parseCommand("type hello and press enter")).toEqual({ type: "type", text: "hello", submit: true });
+    expect(parseCommand("type I'll call and tell her")).toMatchObject({ type: "type", text: "I'll call and tell her" });
+    expect(parseCommand("close tab, close tab")).toEqual({ type: "closeTab" });
+    expect(parseCommand("Um, go back!")).toEqual({ type: "back" });
+    expect(parseCommand("scroll down a little more")).toMatchObject({ type: "scroll", direction: "down", amount: "small" });
+  });
+});

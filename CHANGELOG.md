@@ -2,6 +2,11 @@
 
 What changed in Navi, newest first. Planned work is in [ROADMAP.md](ROADMAP.md); when a roadmap item ships, it moves here.
 
+## 2026-12-07
+
+- **A request with a second instruction goes to the AI whole.** "Look up giant pandas and tell me what they eat" ran the built-in search and searched Wikipedia for the whole sentence; "scroll down and click the first link" scrolled and dropped the click; "search YouTube for lofi and play the first one" searched for "lofi and play the first one". When a command goes on with "and" or "then" and another instruction (tell, open, click, play, add…), the built-in command now steps aside and the request goes to the AI, which does both. "And" inside what you say stays ("search for rock and roll", "type I'll call and tell her"). Found testing on real Wikipedia; the router sent all 8 such phrases to the AI (24 of 24 runs), and the Wikipedia request now answers "bamboo" (3 of 3).
+- **The gala playground** ([site/play](site/play)): made-up email, shop and news sites with commands to try, for the BDAA Research Gala's typed demo, and a silent loop video. NaviBench can now run its tasks on any folder of pages (`--sites`, `--task-file`), as typed commands (`--source typed`), each in a fresh conversation (`--fresh-thread`), and on real sites through a proxy (`--proxy`). All 15 commands on the playground's list passed 3 of 3; real Wikipedia and Hacker News tasks passed 39 of 40, and the one miss was the bug above.
+
 ## 2026-11-20
 
 - **A new look for the side panel and a new logo.** The voice card is a dark "console" in both themes, with a glowing orb for the power button (soft rings spread from it while you talk or Navi works; nothing moves while it just listens); each command is a card with "You" and "Navi" labels; the composer's send and stop buttons use Navi's gradient. The logo is an "N" spelled with a voice waveform, in the same gradient, on the extension, the site and its tab.

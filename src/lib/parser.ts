@@ -858,8 +858,25 @@ function saidAgain(text: string): Intent | null {
   return again[1].includes(" ") || !["back", "forward", "help", "reload"].includes(once.type) ? once : null;
 }
 
+/**
+ * A request that goes on after a command with another instruction: "look up giant pandas and tell me
+ * what they eat", "scroll down and click the first link", "search youtube for lofi then play the first
+ * one". The command alone would do part of it (or search for the whole sentence), so the request goes to
+ * the AI whole. Only after a word or two of command, so "and" inside a search ("rock and roll") stays.
+ */
+const MORE_TO_DO =
+  /^\S+ \S+.*? (?:and|then) (?:then )?(?:also )?(?:tell|show|give|read|open|click|tap|press|hit|play|watch|summari[sz]e|add|buy|order|find|compare|pick|choose|select|email|send|reply|let|what|what's|how|which|who|when|where|why|save|book|sign|subscribe|like|download|list|go|take|put|get|check|translate|explain|describe|write|fill|close|delete|remove|share|copy|scroll|search|look|zoom|stop|pause|mute|skip|start|make|bookmark|print|sort|filter|change|switch|turn|set)\b/;
+
 /** A command, said in so many words or nearly: looser phrasings, near-misses in spelling, then in sound. */
 export function parseCommand(text: string): Intent | null {
+  const intent = parseCommandAlone(text);
+  // Typing keeps the user's own words as they are ("type I'll call and tell her").
+  if (!intent || intent.type === "type") return intent;
+  const target = prepare(text)?.target ?? "";
+  return MORE_TO_DO.test(target) ? null : intent;
+}
+
+function parseCommandAlone(text: string): Intent | null {
   const once = saidAgain(text);
   if (once) return once;
   const exact = parseExact(text);

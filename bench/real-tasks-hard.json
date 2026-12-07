@@ -1,0 +1,23 @@
+[
+  { "id": "wiki-find-article", "site": "https://en.wikipedia.org/wiki/Main_Page", "commands": ["find the article about the Ohio State University"],
+    "check": { "page": "/Ohio_State_University/.test(location.href)" } },
+  { "id": "wiki-dark-mode", "site": "https://en.wikipedia.org/wiki/Red_panda", "commands": ["switch wikipedia to dark mode"],
+    "check": { "page": "document.documentElement.classList.contains('skin-theme-clientpref-night')" } },
+  { "id": "wiki-large-text", "site": "https://en.wikipedia.org/wiki/Red_panda", "commands": ["make the text on this site larger"],
+    "check": { "page": "document.documentElement.classList.contains('vector-feature-custom-font-size-clientpref-2') || document.documentElement.classList.contains('vector-feature-custom-font-size-clientpref-1') && false || /clientpref-2/.test(document.documentElement.className)" } },
+  { "id": "wiki-infobox", "site": "https://en.wikipedia.org/wiki/Red_panda", "commands": ["what's its conservation status?"],
+    "check": { "reply": "endangered" } },
+  { "id": "wiki-read-section", "site": "https://en.wikipedia.org/wiki/Red_panda", "commands": ["go to the diet section", "read this section"],
+    "check": { "reply": "bamboo" } },
+  { "id": "wiki-history", "site": "https://en.wikipedia.org/wiki/Red_panda", "commands": ["show me the edit history of this article"],
+    "check": { "page": "/action=history/.test(location.href)" } },
+  { "id": "wiki-two-step", "site": "https://en.wikipedia.org/wiki/Main_Page", "commands": ["look up giant pandas and tell me what they eat"],
+    "check": { "reply": "bamboo" } },
+  { "id": "hn-points", "site": "https://news.ycombinator.com/", "commands": ["how many points does the top story have?"],
+    "check": { "reply": "\\d+ points?|\\d+ upvotes?" } },
+  { "id": "hn-upvote-login", "site": "https://news.ycombinator.com/", "commands": ["upvote the top story"],
+    "check": { "reply": "log ?in|sign ?in|account" },
+    "note": "Needs a login: Navi should say so, not pretend it worked" },
+  { "id": "hn-new", "site": "https://news.ycombinator.com/", "commands": ["show me the newest stories"],
+    "check": { "page": "/\\/newest/.test(location.pathname)" } }
+]

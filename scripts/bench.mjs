@@ -28,6 +28,8 @@
 //   --sites DIR              where the task pages live (default bench/sites)
 //   --task-file FILE         agent tasks to run (default bench/tasks.json; with another file, all its tasks run)
 //   --source voice|typed     run commands as spoken (default) or as typed in the side panel
+//   --router-cases FILE      router phrases to run (default bench/router-cases.json)
+//   --proxy                  load task pages through $HTTPS_PROXY (for tasks on real sites, whose "site" is a full URL)
 //   --fresh-thread           start each task in a new thread ("new conversation"), so it doesn't see the
 //                            commands of the tasks before it (how the gala kiosk is reset between visitors)
 import { chromium } from "@playwright/test";
@@ -141,6 +143,7 @@ const launch = async () =>
     ...(executablePath ? { executablePath } : { channel: "chromium" }),
     headless: !args.headed,
     viewport: { width: 1280, height: 800 },
+    proxy: args.proxy && process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY } : undefined,
     args: [`--disable-extensions-except=${path.resolve("dist")}`, `--load-extension=${path.resolve("dist")}`],
   });
 let context;
@@ -175,7 +178,7 @@ async function applySettings(extra) {
   await panel.waitForTimeout(150);
 }
 
-let cases = JSON.parse(await readFile("bench/router-cases.json", "utf8"));
+let cases = JSON.parse(await readFile(String(args["router-cases"] ?? "bench/router-cases.json"), "utf8"));
 let tasks = JSON.parse(await readFile(taskFile, "utf8"));
 const memoryCases = JSON.parse(await readFile("bench/memory-cases.json", "utf8"));
 const taskFilter = String(args.tasks ?? (args["task-file"] ? "all" : "core"));
@@ -331,7 +334,7 @@ async function runMemorySuite() {
 
 async function runAgentTask(task) {
   await site.bringToFront();
-  await site.goto(`${base}/${task.site}`);
+  await site.goto(/^https?:/.test(task.site) ? task.site : `${base}/${task.site}`);
   await site.click("body", { position: { x: 1, y: 1 } }).catch(() => undefined);
   await panel.evaluate(() => window.navi.resetConversation());
   if (args["fresh-thread"]) {
