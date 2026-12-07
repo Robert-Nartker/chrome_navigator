@@ -5,7 +5,7 @@
 <title>Poster: Hands-Free Web Browsing with Agentic AI</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Serif:ital,wght@1,400;1,500&display=swap" rel="stylesheet">
 <style>
   /* 48 x 36 in, landscape, on the BDAA AI-track template: header (OSU wordmark, title, name/track/major);
      three columns (Problem Statement + Methodology | Results | In Action, Privacy, Technology Stack, Next Steps);
@@ -17,7 +17,7 @@
   html, body { margin: 0; }
   body { width: 48in; height: 36in; overflow: hidden; background: #fff; color: var(--ink); font: 400 25pt/1.38 "IBM Plex Sans", sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 
-  header { height: 5.2in; padding: 0.5in 0.75in 0.45in; background: var(--navy); color: #fff; display: grid; grid-template-columns: auto 1fr auto; gap: 0.6in; align-items: center; border-bottom: 0.14in solid var(--violet); }
+  header { height: 5.2in; padding: 0.5in 0.75in 0.45in; background: radial-gradient(60% 150% at 0% 0%, rgba(140,150,255,.22), transparent 62%), radial-gradient(55% 140% at 100% 100%, rgba(124,58,237,.30), transparent 65%), linear-gradient(100deg, #17153d 0%, #201c55 50%, #2c1b68 100%); color: #fff; display: grid; grid-template-columns: auto 1fr auto; gap: 0.6in; align-items: center; border-bottom: 0.14in solid var(--violet); }
   header .logo { width: 3.1in; height: 3.1in; }
   header .osu { height: 0.62in; display: block; margin-bottom: 0.2in; }
   header h1 { margin: 0; font: 700 92pt/1.02 "IBM Plex Sans"; letter-spacing: -0.015em; }
@@ -37,7 +37,9 @@
   li { margin: 0 0 5pt; }
   li::marker { color: var(--violet); font-weight: 700; }
   b, strong { font-weight: 600; }
-  .q { border-left: 6pt solid var(--violet); background: var(--tint); padding: 12pt 16pt; font-weight: 500; }
+  .q { border-top: 1.5pt solid var(--ink); border-bottom: 1.5pt solid var(--ink); padding: 14pt 0.3in 16pt; text-align: center; }
+  .q span { display: block; font: 600 17pt/1 "IBM Plex Mono"; letter-spacing: 0.14em; color: var(--violet); margin-bottom: 10pt; }
+  .q em { font: italic 500 31pt/1.3 "IBM Plex Serif"; color: var(--ink); }
   figure { margin: 0; }
   figure img { display: block; width: 100%; }
   figcaption { font-size: 19.5pt; line-height: 1.32; color: var(--muted); margin-top: 7pt; }
@@ -82,7 +84,7 @@
       <h2><small>01</small>Problem Statement</h2>
       <p>About 1.3 billion people, 1 in 6, live with a significant disability [1]. Yet the web assumes a mouse and a pair of eyes. For people with motor impairments, and for people who are blind or have low vision, everyday browsing is slow: tabbing through every link, listening to a page from the top, or dictating into tools built for typing rather than for doing things.</p>
       <p>Most of today's AI browser agents can act on pages, but they are built for typed prompts, wait seconds on every request, and send page content to the cloud.</p>
-      <p class="q">Can a voice-first agent make everyday browsing fully hands-free, while staying fast, reliable and private?</p>
+      <p class="q"><span>RESEARCH QUESTION</span><em>Can a voice-first agent make everyday browsing fully hands-free, while staying fast, reliable and private?</em></p>
     </section>
 
     <section>
