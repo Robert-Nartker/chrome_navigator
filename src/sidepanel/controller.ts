@@ -934,14 +934,23 @@ export class Controller {
     const tab = await targetTab();
     let ai = !!keyFor(settings, settings.model) && isWebUrl(tab.url) && !isBlocked(tab.url, settings);
     if (ai && settings.model === FREE_MODEL) ai = (await nanoStatusRemote().catch(() => "unavailable")) === "available";
+    let why = "";
     if (ai) {
       this.speaker.sound("thinking");
       const typed = options.source === "typed";
-      const agent =
-        settings.model === FREE_MODEL ? await this.runFree(DESCRIBE_SCREEN, signal, typed) : await this.runAgent(DESCRIBE_SCREEN, signal, typed);
-      return { intent: "describeScreen", agent };
+      try {
+        const agent =
+          settings.model === FREE_MODEL ? await this.runFree(DESCRIBE_SCREEN, signal, typed) : await this.runAgent(DESCRIBE_SCREEN, signal, typed);
+        return { intent: "describeScreen", agent };
+      } catch (err) {
+        // Out of credit, offline: what Navi can tell on its own beats an error for someone who can't see the
+        // screen. Stopped on purpose ("stop"): nothing more.
+        if (signal.aborted) throw err;
+        const raw = err instanceof Error ? err.message : String(err);
+        why = ` (The AI couldn't answer: ${outOfCreditMessage(raw) ?? raw})`;
+      }
     }
-    const text = await this.pageSummary(tab);
+    const text = `${await this.pageSummary(tab)}${why}`;
     this.navi(text);
     await this.say(text);
     return { intent: "describeScreen" };

@@ -1436,6 +1436,19 @@ test("the AI scrolls a side panel (a column of filters) by naming an element in 
   expect(results.at(-1)!.output).toContain("scrolled down in the panel around it");
 });
 
+test("“describe the screen” when the AI can't answer (out of credit) still describes the page, and says why", async ({ panel, site, context, baseUrl }) => {
+  await context.route("https://api.openai.com/v1/responses", (route) =>
+    route.fulfill({ status: 429, contentType: "application/json", body: JSON.stringify({ error: { message: "You have no credits remaining. Add credits to continue using the API.", code: null } }) }),
+  );
+  await site.goto(`${baseUrl}/structure.html`);
+  await panel.evaluate(() => chrome.storage.local.set({ settings: { openaiKey: "sk-openai-test", model: "gpt-6-luna", effort: "none", routerModel: "off" } }));
+  await panel.waitForFunction(() => document.getElementById("key-banner")?.hidden === true);
+  await run(panel, "describe the screen");
+  const said = panel.locator("#log li.navi .text").last();
+  await expect(said).toContainText("The main heading is “Standing desks”.");
+  await expect(said).toContainText("Your OpenAI account is out of credit");
+});
+
 test("GPT agent: OpenAI picks the element, extension clicks it, and the cost is logged", async ({ panel, site, context }) => {
   const bodies: Record<string, unknown>[] = [];
   const auth: string[] = [];
