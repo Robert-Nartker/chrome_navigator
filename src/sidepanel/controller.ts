@@ -84,6 +84,8 @@ export const HELP_TEXT =
 
 /** A helper's report waits until the user has given no command for this long. */
 const REPORT_QUIET_MS = 4000;
+/** How long Navi waits before saying again that the AI account is out of credit. */
+const CREDIT_REPEAT_MS = 10 * 60_000;
 
 /** A helper's question, as said and shown: the question, its options by number, and the other ways to answer. */
 export function questionText(helper: Pick<HelperInfo, "id" | "question">): string {
@@ -219,6 +221,9 @@ export class Controller {
     refresh();
     onCommandsChanged(refresh);
   }
+
+  /** When Navi last said the AI account is out of credit. */
+  private creditSaidAt = 0;
 
   get isBusy() {
     return this.busy;
@@ -438,7 +443,13 @@ export class Controller {
         this.ui.log("error", message);
         // Errors are a sound by default; the full message is in the log (and spoken in spoken mode).
         this.speaker.sound("error");
-        if (await this.speakFeedback()) reply = message;
+        // Out of credit is said once, not after every phrase that needed the AI (people talking nearby).
+        const noCredit = message.includes("account is out of credit");
+        const saidLately = noCredit && Date.now() - this.creditSaidAt < CREDIT_REPEAT_MS;
+        if (!saidLately && (await this.speakFeedback())) {
+          reply = message;
+          if (noCredit) this.creditSaidAt = Date.now();
+        }
       }
     } finally {
       if (metric) {

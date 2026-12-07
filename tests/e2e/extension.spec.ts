@@ -1449,6 +1449,24 @@ test("“describe the screen” when the AI can't answer (out of credit) still d
   await expect(said).toContainText("Your OpenAI account is out of credit");
 });
 
+test("out of credit is said once, not after every phrase Navi doesn't know", async ({ panel, context }) => {
+  await context.route("https://api.openai.com/v1/responses", (route) =>
+    route.fulfill({ status: 429, contentType: "application/json", body: JSON.stringify({ error: { message: "You have no credits remaining.", code: null } }) }),
+  );
+  await panel.evaluate(() => chrome.storage.local.set({ settings: { openaiKey: "sk-openai-test", model: "gpt-6-luna", effort: "none", routerModel: "off", feedback: "spoken" } }));
+  await panel.waitForFunction(() => document.getElementById("key-banner")?.hidden === true);
+  const lastSaid = () => panel.evaluate(() => (window as unknown as { navi: { lastSaid: Promise<string> } }).navi.lastSaid);
+  await run(panel, "open the email from sarah");
+  await expect.poll(lastSaid).toContain("out of credit");
+  await run(panel, "what time is it");
+  await expect.poll(lastSaid).toMatch(/^It's \d/);
+  // Someone talking nearby: the error sound, and the panel shows it, but it isn't said again.
+  await run(panel, "and then she said she'd call me back");
+  await expect(panel.locator("#log li.error").last()).toContainText("out of credit");
+  await panel.waitForTimeout(300);
+  expect(await lastSaid()).toMatch(/^It's \d/);
+});
+
 test("GPT agent: OpenAI picks the element, extension clicks it, and the cost is logged", async ({ panel, site, context }) => {
   const bodies: Record<string, unknown>[] = [];
   const auth: string[] = [];
