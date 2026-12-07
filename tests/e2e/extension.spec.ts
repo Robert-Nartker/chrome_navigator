@@ -241,12 +241,14 @@ test("an icon's name inside a link or button names it, as screen readers read it
     document.body.innerHTML = `<a href="vote?id=1&how=up" id="up"><div class="votearrow" title="upvote"></div></a>
       <button id="search"><svg aria-label="Search" width="16" height="16"><circle cx="8" cy="8" r="6"/></svg></button>
       <button id="hidden-label"><span aria-hidden="true" title="decoration"></span>Close</button>
-      <a href="#menu" id="wrapped"><span aria-hidden="true"><i title="decoration"></i></span><i title="Menu"></i></a>`;
+      <a href="#menu" id="wrapped"><span aria-hidden="true"><i title="decoration"></i></span><i title="Menu"></i></a>
+      <a href="/wiki/Main_Page" id="logo"><img alt="" aria-hidden="true" width="20" height="20"><span><img alt="Wikipedia" width="20" height="10"><img alt="The Free Encyclopedia" width="20" height="5"></span></a>`;
     for (const el of document.querySelectorAll<HTMLElement>("a, button")) el.style.cssText = "display:inline-block;width:20px;height:20px";
   });
   const snap = await snapshotFromPanel(panel);
   const names = snap.elements.map((e) => e.name);
-  expect(names).toEqual(expect.arrayContaining(["upvote", "Search", "Close", "Menu"]));
+  // Wikipedia's logo: a decorative image first, then the wordmark and tagline images.
+  expect(names).toEqual(expect.arrayContaining(["upvote", "Search", "Close", "Menu", "Wikipedia The Free Encyclopedia"]));
   expect(names).not.toContain("decoration");
 });
 

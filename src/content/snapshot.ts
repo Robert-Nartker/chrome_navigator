@@ -134,11 +134,16 @@ export function accessibleName(el: Element): string {
   const text = collapse((el as HTMLElement).innerText ?? el.textContent);
   if (text) return text;
 
-  const img = el.querySelector("img[alt]");
-  if (img) {
-    const alt = collapse(img.getAttribute("alt"));
-    if (alt) return alt;
-  }
+  // Every image's alt text, as screen readers read it, skipping decorative ones (alt="", hidden): Wikipedia's
+  // logo is a hidden icon, then "Wikipedia" and "The Free Encyclopedia" as images.
+  const alts = Array.from(el.querySelectorAll("img[alt]"))
+    .filter((img) => {
+      const hidden = img.closest("[aria-hidden=true]");
+      return !(hidden && el.contains(hidden));
+    })
+    .map((img) => collapse(img.getAttribute("alt")))
+    .filter(Boolean);
+  if (alts.length) return alts.join(" ");
   const svgTitle = collapse(el.querySelector("svg title")?.textContent);
   if (svgTitle) return svgTitle;
   const title = collapse(el.getAttribute("title"));
