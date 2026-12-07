@@ -29,6 +29,7 @@
 //   --task-file FILE         agent tasks to run (default bench/tasks.json; with another file, all its tasks run)
 //   --source voice|typed     run commands as spoken (default) or as typed in the side panel
 //   --router-cases FILE      router phrases to run (default bench/router-cases.json)
+//   --set key=value,…        extra Navi settings for the run (true/false/numbers parsed), e.g. --set typedPageContext=true
 //   --proxy                  load task pages through $HTTPS_PROXY (for tasks on real sites, whose "site" is a full URL)
 //   --fresh-thread           start each task in a new thread ("new conversation"), so it doesn't see the
 //                            commands of the tasks before it (how the gala kiosk is reset between visitors)
@@ -172,7 +173,13 @@ const catalog = await panel.evaluate(() => window.navi.models);
 const priceOf = (model) => catalog.find((m) => m.id === model)?.price;
 
 // Memory off: every run starts from the same state.
-const baseSettings = { apiKey: keys.anthropic, openaiKey: keys.openai, listenMode: "open", feedback: "minimal", memory: false, maxAgentSteps: Number(args["max-steps"] ?? 20) };
+const extraSettings = Object.fromEntries(
+  list(args.set, "").map((pair) => {
+    const [key, value = "true"] = pair.split("=");
+    return [key, value === "true" ? true : value === "false" ? false : Number.isFinite(Number(value)) ? Number(value) : value];
+  }),
+);
+const baseSettings = { apiKey: keys.anthropic, openaiKey: keys.openai, listenMode: "open", feedback: "minimal", memory: false, maxAgentSteps: Number(args["max-steps"] ?? 20), ...extraSettings };
 async function applySettings(extra) {
   await panel.evaluate((s) => chrome.storage.local.set({ settings: s }), { ...baseSettings, ...extra });
   await panel.waitForTimeout(150);
