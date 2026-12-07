@@ -107,7 +107,7 @@ function fieldState(el: Element): string {
 
 /** What the user hears about an element: what it is, what it says, and where it is in the list. */
 function describe(el: Element, kind: StructureKind, index: number, total: number): string {
-  const name = kind === "landmark" ? landmarkName(el) : accessibleName(el) || "no label";
+  const name = kind === "landmark" ? landmarkName(el) : accessibleName(el) || unnamed(el);
   const where = `${index + 1} of ${total}`;
   switch (kind) {
     case "heading":
@@ -224,7 +224,7 @@ export function structure(kind: StructureKind, action: StructureAction, name?: s
   if (!items.length) throw new Error(`There are no ${PLURAL[kind]} on this page.`);
   switch (action) {
     case "list": {
-      const shownItems = items.slice(0, 12).map((el, i) => `${i + 1}, ${kind === "landmark" ? landmarkName(el) : accessibleName(el) || "no label"}`);
+      const shownItems = items.slice(0, 12).map((el, i) => `${i + 1}, ${kind === "landmark" ? landmarkName(el) : accessibleName(el) || unnamed(el)}`);
       const more = items.length > 12 ? `. The first 12: ` : ": ";
       return { detail: `${items.length} ${items.length === 1 ? SINGULAR[kind] : PLURAL[kind]}${more}${shownItems.join(". ")}.` };
     }
@@ -267,4 +267,20 @@ function lastIndex<T>(items: T[], test: (item: T) => boolean): number {
 export function resetStructure() {
   cursor = null;
   outline?.remove();
+}
+
+/**
+ * What to say for a control with no name. A link says where it goes, as screen readers do (Hacker News's
+ * logo is an image with no text: "no label, goes to this site's home page").
+ */
+function unnamed(el: Element): string {
+  if (!(el instanceof HTMLAnchorElement) || !el.href) return "no label";
+  try {
+    const url = new URL(el.href);
+    if (url.host !== location.host) return `no label, goes to ${url.host.replace(/^www\./, "")}`;
+    const last = url.pathname.split("/").filter(Boolean).pop();
+    return last ? `no label, goes to ${decodeURIComponent(last).replace(/\.\w+$/, "").replace(/[_-]+/g, " ")}` : "no label, goes to this site's home page";
+  } catch {
+    return "no label";
+  }
 }

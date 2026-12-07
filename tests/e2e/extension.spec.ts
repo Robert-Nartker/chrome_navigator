@@ -1631,6 +1631,19 @@ test("dictating in pieces: spaces between them, and “delete that” / “delet
   await expect(editor).toHaveText("see");
 });
 
+test("a link with no name says where it goes, as screen readers do", async ({ panel, site }) => {
+  await site.evaluate(() => {
+    document.body.innerHTML = `<a href="/" style="display:inline-block;width:20px;height:20px"><img src="data:," width="18" height="18"></a>
+      <a href="https://example.org/x" style="display:inline-block;width:20px;height:20px"></a>
+      <a href="/docs/getting_started.html" style="display:inline-block;width:20px;height:20px"></a>
+      <a href="/about">About</a>`;
+  });
+  await run(panel, "list the links");
+  await expect(panel.locator("#log li.navi .text").last()).toHaveText(
+    "4 links: 1, no label, goes to this site's home page. 2, no label, goes to example.org. 3, no label, goes to getting started. 4, About.",
+  );
+});
+
 test("moving through a page by its structure, without seeing it: headings, sections, fields, regions, links", async ({ panel, site, baseUrl }) => {
   await site.goto(`${baseUrl}/structure.html`);
   await site.bringToFront();
