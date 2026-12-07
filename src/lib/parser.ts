@@ -317,7 +317,7 @@ const RULES: Rule[] = [
   [/^(?:turn (?:yourself |navi |the mic |the microphone )?off|turn off (?:navi|the mic|the microphone|listening)|(?:navi|mic|microphone) off|shut (?:yourself )?down)$/, () => ({ type: "turnOff" })],
 
   // Threads ("new thread about trip planning", "go back to the shopping thread", "previous thread")
-  [/^(?:start |open |make |create |begin )?(?:a )?(?:new|fresh|separate) (?:thread|conversation|convo|chat)(?: (?:about|for|on|called|named) (.+))?$/, (m) => ({
+  [/^(?:start |open |make |create |begin )?(?:a )?(?:new|fresh|separate) (?:thread|conversation|conversaton|converstion|convo|chat)(?: (?:about|for|on|called|named) (.+))?$/, (m) => ({
     type: "newThread",
     title: m[1] ? titleCase(m[1]) : undefined,
   })],
@@ -524,7 +524,7 @@ const RULES: Rule[] = [
     const target = parseNumber(m[2]);
     return target === null ? null : { type: "type", text: m[1], target, submit: / and (?:press enter|submit|search|send)$/.test(m[0]) };
   }],
-  [/^(?:type|dictate)(?: in)? (?!of )(.+?)(?: and (?:then )?(press enter|hit enter|submit|search|send))?$/, (m) => {
+  [/^(?:type|dictate)(?: in)? (.+?)(?: and (?:then )?(press enter|hit enter|submit|search|send))?$/, (m) => {
     // "type hello in the search box" names a target by description: let the AI find it.
     if (/ (?:in|into) (?:the |this )?\w+(?: \w+)? (?:box|field|bar|input)$/.test(m[1])) return null;
     return { type: "type", text: m[1], submit: !!m[2] };
@@ -548,7 +548,9 @@ const RULES: Rule[] = [
   // "close the reddit tab", "close youtube": only a tab matching the name is closed, never the current one
   // instead. Last among the "close …" phrases, so "close grid" or "close the flags" mean what they say.
   [/^close (?:the |my |that |this )?(.+?)( tabs?)?$/, (m) =>
-    /^(?:it|this|that|them|your\b.*|everything|all|other tabs?|the other tabs?|window|this window|the window|popup|the popup|dialog|menu|ad|grid|the grid|flags|the flags)$/.test(m[1]) ||
+    // "Close your eyes", "close your laptop": talk, not a tab (but "close your youtube tab" is one).
+    (!m[2] && /^your\b/.test(m[1])) ||
+    /^(?:it|this|that|them|everything|all|other tabs?|the other tabs?|window|this window|the window|popup|the popup|dialog|menu|ad|grid|the grid|flags|the flags)$/.test(m[1]) ||
     // "close tap" and "close top" are mishearings of "close tab", not tabs named "tap" or "top".
     (!m[2] && (similarity(m[1], "tab") >= 0.6 || soundKey(m[1]) === soundKey("tab")))
       ? null
@@ -693,8 +695,6 @@ const CANONICAL = [
   "show flags", "hide flags", "show numbers", "hide numbers", "show grid", "hide grid", "go to sleep", "help", "where am i",
   "read this page", "zoom in", "zoom out", "reset zoom", "pause", "play", "mute", "unmute",
   "what tabs are open", "press enter", "escape", "describe the screen", "open settings", "start the tutorial",
-  // Typed with a typo ("new conversaton"): the reset between visitors at the gala kiosk.
-  "new conversation",
 ];
 
 /** Phrases matched by how they sound when nothing matched by spelling ("clothes tab", "go bag", "paws"). */
@@ -710,7 +710,7 @@ const SOUND_PHRASES = [
  */
 const STRAY_FIRST = /^(?:a|an|the|oh|ah|it'?s|he'?s|she'?s|that'?s)\s+/;
 /** Words Chrome sometimes runs together at the start of a command ("scrollup", "newtab"); never inside the user's own words. */
-const GLUED = /^(scroll|zoom|go|close|new|next|page|click)(up|down|in|out|back|forward|tab|\d+)\b/;
+const GLUED = /^(scroll|zoom|go|close|new|next|page)(up|down|in|out|back|forward|tab)\b/;
 /** Agreement noises, not "huh?" (which asks Navi to repeat). */
 const AGREEING = /^(?:uh|um|mm|mhm|m)[ -]?(?:huh|hmm|hm|mm)$/;
 
@@ -755,7 +755,8 @@ const IN_NEW_TAB = / (?:in|on) (?:a )?new tab$/;
 /** The phrase with fillers dropped and run-together words split, and the same without a name-like word at either end. */
 function prepare(text: string): { t: string; target: string } | null {
   if (AGREEING.test(text.toLowerCase().replace(/[.!?,]/g, "").trim())) return null;
-  const t = normalize(text).replace(GLUED, "$1 $2");
+  // "click3": a number typed without its space.
+  const t = normalize(text).replace(GLUED, "$1 $2").replace(/^click(\d+)\b/, "click $1");
   if (!t) return null;
   // "Navi, sleep" / "scroll down navi": drop a name-like word at either end.
   const words = t.split(" ");

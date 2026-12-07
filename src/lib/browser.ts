@@ -263,18 +263,27 @@ export async function mediaInFrames(tab: chrome.tabs.Tab, action: MediaAction, s
           const r = v.getBoundingClientRect();
           return Math.max(0, Math.min(r.right, innerWidth) - Math.max(r.left, 0)) * Math.max(0, Math.min(r.bottom, innerHeight) - Math.max(r.top, 0));
         };
-        const video = videos.sort((a, b) => Number(!b.paused) - Number(!a.paused) || area(b) - area(a))[0];
+        // "Play" means the big player in this frame, not a small preview already playing in it.
+        const starting = act === "play" || act === "restart";
+        const video = videos.sort((a, b) => (starting ? 0 : Number(!b.paused) - Number(!a.paused)) || area(b) - area(a))[0];
         if (!video) return null;
+        // A video that never loads mustn't hold Navi up: every play() gets 3 seconds.
+        const start = () => Promise.race([video.play(), new Promise((resolve) => setTimeout(resolve, 3000))]);
         const play = async () => {
           try {
-            await Promise.race([video.play(), new Promise((resolve) => setTimeout(resolve, 3000))]);
-          } catch {
-            // Without a click on the page, Chrome lets a video start only without sound.
-            video.muted = true;
-            await video.play().catch(() => undefined);
-            return "playing without sound: Chrome only allows sound once the page has been clicked or typed in";
+            await start();
+          } catch (err) {
+            const name = err instanceof DOMException ? err.name : "";
+            if (name === "NotAllowedError" && !video.muted) {
+              // Without a click on the page, Chrome lets a video start only without sound.
+              video.muted = true;
+              await start().catch(() => undefined);
+              return "playing without sound: Chrome only allows sound once the page has been clicked or typed in";
+            }
+            if (name === "NotSupportedError") return "This video can't play: its file didn't load, or Chrome can't play it.";
+            return `The video didn't start (${name || "unknown error"}).`;
           }
-          return "playing";
+          return video.paused ? "asked the video to play (it's still loading)" : "playing";
         };
         switch (act) {
           case "play":
@@ -320,7 +329,7 @@ export async function mediaInFrames(tab: chrome.tabs.Tab, action: MediaAction, s
             return `volume ${Math.round(video.volume * 100)}%`;
           case "restart":
             video.currentTime = 0;
-            await video.play().catch(() => undefined);
+            await start().catch(() => undefined);
             return "restarted";
           default:
             return null;

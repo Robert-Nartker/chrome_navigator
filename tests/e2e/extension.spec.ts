@@ -248,6 +248,12 @@ test("reading a page with many articles (a feed, a product grid) reads them all;
   for (const menu of ["110 languages", "View source", "Search Wikipedia", "Talk"]) expect(wiki).not.toContain(menu);
   // Words the menus share with the article stay in the article.
   expect(wiki).toContain("Read more about its history.");
+  // A hidden menu toggle (a phone layout's) doesn't cut its word out of the article.
+  await site.evaluate(() => {
+    document.body.innerHTML = `<main><input type="checkbox" id="m" role="button"><label for="m" style="display:none">Menu</label>
+      <p>The Menu at this restaurant changes daily.</p></main>`;
+  });
+  expect(await read()).toContain("The Menu at this restaurant changes daily.");
   // A blog post whose comments are articles inside it: the post and its comments.
   await site.evaluate(() => {
     document.body.innerHTML = `<nav>Blog menu</nav><article><h1>Post</h1><p>Post body.</p><section><article><p>A comment</p></article><article><p>Another comment</p></article></section></article>`;
@@ -1667,11 +1673,13 @@ test("a link with no name says where it goes, as screen readers do", async ({ pa
     document.body.innerHTML = `<a href="/" style="display:inline-block;width:20px;height:20px"><img src="data:," width="18" height="18"></a>
       <a href="https://example.org/x" style="display:inline-block;width:20px;height:20px"></a>
       <a href="/docs/getting_started.html" style="display:inline-block;width:20px;height:20px"></a>
-      <a href="/about">About</a>`;
+      <a href="/about">About</a>
+      <a href="mailto:x@example.org" style="display:inline-block;width:20px;height:20px"></a>
+      <a href="#top" style="display:inline-block;width:20px;height:20px"></a>`;
   });
   await run(panel, "list the links");
   await expect(panel.locator("#log li.navi .text").last()).toHaveText(
-    "4 links: 1, no label, goes to this site's home page. 2, no label, goes to example.org. 3, no label, goes to getting started. 4, About.",
+    "6 links: 1, no label, goes to this site's home page. 2, no label, goes to example.org. 3, no label, goes to getting started. 4, About. 5, no label, an email link. 6, no label, goes to a part of this page.",
   );
 });
 

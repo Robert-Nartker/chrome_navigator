@@ -512,11 +512,17 @@ describe("what gala visitors type", () => {
 
 describe("talk on TV or around the computer that has a command word in it", () => {
   it("isn't run as that command", () => {
-    for (const said of ["don't scroll past this video", "type of person", "search and rescue", "find your passion", "close your eyes and relax"]) {
+    for (const said of ["don't scroll past this video", "search and rescue", "find your passion", "close your eyes and relax"]) {
       expect(parseCommand(said), said).toBeNull();
     }
     // The commands themselves still work.
-    expect(parseCommand("type of mice and men")).toBeNull();
+    // Dictation may start with "of": it's still typed.
+    expect(parseCommand("type of course, see you at five")).toMatchObject({ type: "type", text: "of course, see you at five" });
+    expect(parseCommand("close your youtube tab")).toMatchObject({ type: "closeNamedTab", query: "your youtube" });
+    expect(parseCommand("clickup")).not.toEqual({ type: "clickText", text: "up" });
+    // A near miss by sound isn't a new conversation.
+    expect(parseCommand("that was a nice conversation")).toBeNull();
+    expect(parseCommand("nice conversation")).toBeNull();
     expect(parseCommand("type hello")).toMatchObject({ type: "type", text: "hello" });
     expect(parseCommand("search for rescue dogs")).toMatchObject({ type: "search", query: "rescue dogs" });
     expect(parseCommand("close the youtube tab")).toMatchObject({ type: "closeNamedTab", query: "youtube" });

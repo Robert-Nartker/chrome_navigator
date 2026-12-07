@@ -454,6 +454,8 @@ export class Controller {
     } finally {
       if (metric) {
         if (options.source === "voice" || options.source === "typed") this.tutorialSaw({ command, intent: metric.intent, path: metric.path });
+        // The AI answered: if credit runs out again (another provider, say), that's news worth saying.
+        if (metric.path === "ai") this.creditSaidAt = 0;
         const row: CommandMetric = { t: new Date().toISOString(), command, ...metric, ...hearingColumns(options.hearing) };
         this.hooks.onMetric?.(row);
         void recordMetric(row).catch(() => undefined);
@@ -958,7 +960,12 @@ export class Controller {
         // screen. Stopped on purpose ("stop"): nothing more.
         if (signal.aborted) throw err;
         const raw = err instanceof Error ? err.message : String(err);
-        why = ` (The AI couldn't answer: ${outOfCreditMessage(raw) ?? raw})`;
+        this.ui.log("step", `The AI couldn't answer: ${raw}`);
+        const credit = outOfCreditMessage(raw) ?? (raw.includes("account is out of credit") ? raw : null);
+        // Out of credit is said once in a while (see `creditSaidAt`); anything else, in plain words.
+        const sayCredit = !!credit && Date.now() - this.creditSaidAt >= CREDIT_REPEAT_MS;
+        if (sayCredit) this.creditSaidAt = Date.now();
+        why = credit ? (sayCredit ? ` ${credit}` : "") : " The AI couldn't answer, so this is what Navi can tell on its own.";
       }
     }
     const text = `${await this.pageSummary(tab)}${why}`;

@@ -277,7 +277,11 @@ function unnamed(el: Element): string {
   if (!(el instanceof HTMLAnchorElement) || !el.href) return "no label";
   try {
     const url = new URL(el.href);
+    if (url.protocol === "mailto:") return "no label, an email link";
+    if (url.protocol === "tel:") return "no label, a phone link";
+    if (url.protocol !== "http:" && url.protocol !== "https:") return "no label";
     if (url.host !== location.host) return `no label, goes to ${url.host.replace(/^www\./, "")}`;
+    if (url.pathname === location.pathname && url.hash) return "no label, goes to a part of this page";
     const last = url.pathname.split("/").filter(Boolean).pop();
     return last ? `no label, goes to ${decodeURIComponent(last).replace(/\.\w+$/, "").replace(/[_-]+/g, " ")}` : "no label, goes to this site's home page";
   } catch {

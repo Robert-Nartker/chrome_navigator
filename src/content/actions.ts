@@ -368,10 +368,11 @@ const NOT_CONTENT = "nav, [role=navigation], [role=menu], [role=menubar], [role=
 function readableText(root: HTMLElement): string {
   let text = root.innerText ?? "";
   const skip: string[] = [];
+  const shown = (el: Element) => typeof el.checkVisibility !== "function" || el.checkVisibility({ checkVisibilityCSS: true });
   for (const el of root.querySelectorAll<HTMLElement>(NOT_CONTENT)) {
     // Inside another one: that one's text goes as a whole.
     const outer = el.parentElement?.closest(NOT_CONTENT);
-    if (outer && root.contains(outer)) continue;
+    if ((outer && root.contains(outer)) || !shown(el)) continue;
     const t = (el.innerText ?? "").trim();
     // Long enough to be the menu itself, not a word that also appears in the content.
     if (t.length >= 12) skip.push(t);
@@ -379,12 +380,15 @@ function readableText(root: HTMLElement): string {
   // A menu's toggle, a checkbox styled as a button: Wikipedia's "110 languages" and "Tools".
   for (const toggle of root.querySelectorAll<HTMLInputElement>("input[type=checkbox][role=button], input[type=checkbox][aria-haspopup]")) {
     for (const label of toggle.labels ?? []) {
+      if (!shown(label)) continue;
       const t = label.innerText.trim();
       if (t.length >= 3) skip.push(t);
     }
   }
-  // The menus come before the content they surround, so their first occurrence is theirs.
-  for (const t of skip) text = text.replace(t, "");
+  // Only as whole lines (menus are blocks of their own), and the first time: the menus come before the
+  // content they surround. "Menu" inside "The Menu at this restaurant" stays.
+  const escape = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  for (const t of skip) text = text.replace(new RegExp(`(^|\\n)[ \\t]*${escape(t)}[ \\t]*(?=\\n|$)`), "$1");
   return text;
 }
 
