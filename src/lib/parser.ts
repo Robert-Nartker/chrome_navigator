@@ -341,7 +341,7 @@ const RULES: Rule[] = [
   [/^(?:pin|pen|pinned|ping|penn|bin|been|pim|keep|lock|stick|stay|attach) (?:navi |navy |yourself |you )?(?:to |in |on |with |at )?(?:this|the current|my current|the) window$|^(?:pin|pen|pinned|ping|been|bin) (?:navi|navy|yourself|you|it) (?:here|to this(?: one)?)$|^(?:make|set) this (?:window )?(?:the |my )?navi(?:'s)? window$|^(?:(?:navi|navy|you) )?(?:work|stay|live) (?:in |on )?(?:this window|here)(?: only)?$|^use this window(?: for navi)?$|^(?:navi|navy|you) (?:stay|work) here$|^this window only$|^window (?:pin|lock) on$/, () => ({ type: "pinWindow", on: true })],
   [/^(?:unpin|un pin|on pin|and pin|unpinned|unpen|un pen|unlock|release) (?:navi|navy|yourself|you|(?:this|the|navi'?s) window)$|^(?:navi |navy )?follow me(?: around)?$|^follow (?:my|the) (?:focus|window)$|^(?:stop staying|don't stay|stop working only) in (?:this|that|one) window$|^(?:work|go) (?:in )?(?:any|every|whichever) window$|^any window$|^window (?:pin|lock) off$/, () => ({ type: "pinWindow", on: false })],
   [
-    /^(?:go to sleep|sleep|stop listening|that's all|that is all|goodbye|good bye|bye|(?:thanks|thank you) that's all|dismiss|pause listening)$/,
+    /^(?:go to sleep|go back to sleep|back to sleep|sleep|stop listening|that's all|that is all|goodbye|good bye|bye|(?:thanks|thank you) that's all|dismiss|pause listening)$/,
     () => ({ type: "sleep" }),
   ],
   [/^(?:help|help me|help please|what can (?:i|you) (?:say|do)|what are the commands|commands)$/, () => ({ type: "help" })],
@@ -481,8 +481,9 @@ const RULES: Rule[] = [
   // Before "find <words>", which would look for the word "next".
   [/^(?:find (?:the )?next(?: one)?|next match|next result)$/, () => ({ type: "find" })],
   [/^(?:find|look for|search (?:the |this )?page for|where does it say)(?: where it says)? (.+?)(?: on (?:the |this )?page)?$/, (m) =>
-    // "Find me a recipe…", "look for a cheap flight": a task for the AI, not words on this page.
-    /^(?:me|us|a|an|some|any|my)\b/.test(m[1]) ? null : { type: "find", text: m[1] }],
+    // "Find me a recipe…", "look for a cheap flight", "find out when it opens": a task for the AI, not words on this page.
+    // "Find the word otter": the word itself.
+    /^(?:me|us|a|an|some|any|my|out)\b/.test(m[1]) ? null : { type: "find", text: m[1].replace(/^the (?:words?|phrase) (?=\S)/, "") }],
   [/^select (?:all|everything)$/, () => ({ type: "edit", action: "selectAll" })],
   [/^undo(?: that)?$/, () => ({ type: "edit", action: "undo" })],
   // Correcting dictation: what Navi just typed, or the last few words.
@@ -514,7 +515,8 @@ const RULES: Rule[] = [
   [new RegExp(`^(?:search|look up|google)(?: for)? (.+?) on (${ENGINE_NAMES})$`), (m) => search(m[1], m[2])],
   [/^google(?: for)? (.+)$/, (m) => search(m[1], "google")],
   // No site named: on a site Navi can search (YouTube, Amazon...), that site; otherwise Google.
-  [/^(?:search|look up)(?: for| up)? (.+)$/, (m) => ({ ...search(m[1], "google"), onSite: true })],
+  // "Search me" is "I don't know", not a search.
+  [/^(?:search|look up)(?: for| up)? (.+)$/, (m) => (m[1] === "me" ? null : { ...search(m[1], "google"), onSite: true })],
 
   // Typing into the focused field or a numbered one
   [new RegExp(`^type (.+?) (?:in|into|on) (?:number |box |field )?${N}(?: and (?:press enter|submit|search|send))?$`), (m) => {

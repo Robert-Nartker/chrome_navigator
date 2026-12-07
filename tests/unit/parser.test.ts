@@ -475,3 +475,20 @@ describe("closing the other tabs", () => {
     ]) expect(parseCommand(said), said).toEqual({ type: "closeOtherTabs" });
   });
 });
+
+describe("everyday talk that isn't the command it looks like", () => {
+  it("“go back to sleep” puts Navi to sleep, not looking for a tab called “sleep”", () => {
+    expect(parseCommand("go back to sleep")).toEqual({ type: "sleep" });
+    expect(parseCommand("back to sleep")).toEqual({ type: "sleep" });
+    expect(parseCommand("go back to youtube")).toEqual({ type: "switchTab", query: "youtube" });
+  });
+  it("“find out …” and “search me” aren't a find on the page or a search for “me”", () => {
+    expect(parseCommand("find out")).toBeNull();
+    expect(parseCommand("find out when the store opens")).toBeNull();
+    expect(parseCommand("search me")).toBeNull();
+    expect(parseCommand("find otters")).toEqual({ type: "find", text: "otters" });
+    expect(parseCommand("find the word otter")).toEqual({ type: "find", text: "otter" });
+    expect(parseCommand("find the phrase light pollution on this page")).toEqual({ type: "find", text: "light pollution" });
+    expect(parseCommand("search for me and you")).toMatchObject({ type: "search", query: "me and you" });
+  });
+});
