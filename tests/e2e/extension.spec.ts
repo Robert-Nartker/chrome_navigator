@@ -460,6 +460,30 @@ test("“go back” returns to a page used only by voice, which Chrome's back bu
   await expect(site).toHaveURL(/index\.html/);
 });
 
+test("“go back” right after clicking a link to a slow page goes back to where the click was, not one page further", async ({ panel, site, context, baseUrl }) => {
+  // Found on Hacker News: "click past", then "go back" while the new page was still loading, went back
+  // from the old page, to the page before it.
+  await context.route("**/slow.html", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.fulfill({ contentType: "text/html", body: "<title>Slow page</title><h1>Slow page</h1>" });
+  });
+  const port = new URL(baseUrl).port;
+  await run(panel, `go to localhost:${port}/about.html`);
+  await expect(site).toHaveURL(/about\.html/);
+  await site.evaluate(() => {
+    const a = document.createElement("a");
+    a.href = "/slow.html";
+    a.textContent = "Slow page";
+    a.style.cssText = "display:block;font-size:20px;padding:8px";
+    document.body.prepend(a);
+  });
+  await run(panel, "click slow page");
+  await run(panel, "go back");
+  await expect(site).toHaveURL(/about\.html/);
+  await site.waitForTimeout(1800);
+  await expect(site).toHaveURL(/about\.html/);
+});
+
 test("“open” opens a new tab; “go back” is the browser's back button and never closes a tab; “go to” stays in this tab", async ({
   panel,
   site,

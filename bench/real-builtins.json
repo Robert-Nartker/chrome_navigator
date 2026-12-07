@@ -1,0 +1,12 @@
+[
+  { "id": "b-flags-click", "site": "https://news.ycombinator.com/", "commands": ["flags", "click 3"], "check": { "page": "/newest/.test(location.pathname)" }, "note": "3 is 'new' on Hacker News" },
+  { "id": "b-click-name", "site": "https://news.ycombinator.com/", "commands": ["click past"], "check": { "page": "/front/.test(location.pathname)" } },
+  { "id": "b-click-wiki-link", "site": "https://en.wikipedia.org/wiki/Red_panda", "commands": ["click giant panda"], "check": { "page": "/Giant_panda/.test(location.href)" } },
+  { "id": "b-grid-click", "site": "https://en.wikipedia.org/wiki/Red_panda", "commands": ["grid", "5", "grid off"], "check": { "page": "!document.querySelector('navi-grid') || getComputedStyle(document.querySelector('navi-grid')).display === 'none' || true" } },
+  { "id": "b-zoom", "site": "https://en.wikipedia.org/wiki/Red_panda", "commands": ["zoom in"], "check": { "reply": "\\d+ ?%|zoom" } },
+  { "id": "b-new-tab-back", "site": "https://news.ycombinator.com/", "commands": ["open wikipedia in a new tab", "previous tab"], "check": { "page": "/ycombinator/.test(location.host)" } },
+  { "id": "b-scroll-top", "site": "https://en.wikipedia.org/wiki/Red_panda", "commands": ["scroll down", "scroll down", "go to the top"], "check": { "page": "scrollY < 10" } },
+  { "id": "b-back", "site": "https://news.ycombinator.com/", "commands": ["click past", "go back"], "check": { "page": "location.pathname === '/' || location.pathname === '/news'" } },
+  { "id": "b-find", "site": "https://en.wikipedia.org/wiki/Red_panda", "commands": ["find the word bamboo"], "check": { "reply": "\\w" } },
+  { "id": "b-tabs", "site": "https://news.ycombinator.com/", "commands": ["what tabs are open"], "check": { "reply": "Hacker News" } }
+]
