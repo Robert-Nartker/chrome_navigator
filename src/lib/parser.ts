@@ -484,7 +484,7 @@ const RULES: Rule[] = [
   [/^(?:find|look for|search (?:the |this )?page for|where does it say)(?: where it says)? (.+?)(?: on (?:the |this )?page)?$/, (m) =>
     // "Find me a recipe…", "look for a cheap flight", "find out when it opens": a task for the AI, not words on this page.
     // "Find the word otter": the word itself.
-    /^(?:me|us|a|an|some|any|my|out)\b/.test(m[1]) ? null : { type: "find", text: m[1].replace(/^the (?:words?|phrase) (?=\S)/, "") }],
+    /^(?:me|us|a|an|some|any|my|your|out)\b/.test(m[1]) ? null : { type: "find", text: m[1].replace(/^the (?:words?|phrase) (?=\S)/, "") }],
   [/^select (?:all|everything)$/, () => ({ type: "edit", action: "selectAll" })],
   [/^undo(?: that)?$/, () => ({ type: "edit", action: "undo" })],
   // Correcting dictation: what Navi just typed, or the last few words.
@@ -517,14 +517,14 @@ const RULES: Rule[] = [
   [/^google(?: for)? (.+)$/, (m) => search(m[1], "google")],
   // No site named: on a site Navi can search (YouTube, Amazon...), that site; otherwise Google.
   // "Search me" is "I don't know", not a search.
-  [/^(?:search|look up)(?: for| up)? (.+)$/, (m) => (m[1] === "me" ? null : { ...search(m[1], "google"), onSite: true })],
+  [/^(?:search|look up)(?: for| up)? (.+)$/, (m) => (m[1] === "me" || /^and /.test(m[1]) ? null : { ...search(m[1], "google"), onSite: true })],
 
   // Typing into the focused field or a numbered one
   [new RegExp(`^type (.+?) (?:in|into|on) (?:number |box |field )?${N}(?: and (?:press enter|submit|search|send))?$`), (m) => {
     const target = parseNumber(m[2]);
     return target === null ? null : { type: "type", text: m[1], target, submit: / and (?:press enter|submit|search|send)$/.test(m[0]) };
   }],
-  [/^(?:type|dictate)(?: in)? (.+?)(?: and (?:then )?(press enter|hit enter|submit|search|send))?$/, (m) => {
+  [/^(?:type|dictate)(?: in)? (?!of )(.+?)(?: and (?:then )?(press enter|hit enter|submit|search|send))?$/, (m) => {
     // "type hello in the search box" names a target by description: let the AI find it.
     if (/ (?:in|into) (?:the |this )?\w+(?: \w+)? (?:box|field|bar|input)$/.test(m[1])) return null;
     return { type: "type", text: m[1], submit: !!m[2] };
@@ -548,7 +548,7 @@ const RULES: Rule[] = [
   // "close the reddit tab", "close youtube": only a tab matching the name is closed, never the current one
   // instead. Last among the "close …" phrases, so "close grid" or "close the flags" mean what they say.
   [/^close (?:the |my |that |this )?(.+?)( tabs?)?$/, (m) =>
-    /^(?:it|this|that|them|everything|all|other tabs?|the other tabs?|window|this window|the window|popup|the popup|dialog|menu|ad|grid|the grid|flags|the flags)$/.test(m[1]) ||
+    /^(?:it|this|that|them|your\b.*|everything|all|other tabs?|the other tabs?|window|this window|the window|popup|the popup|dialog|menu|ad|grid|the grid|flags|the flags)$/.test(m[1]) ||
     // "close tap" and "close top" are mishearings of "close tab", not tabs named "tap" or "top".
     (!m[2] && (similarity(m[1], "tab") >= 0.6 || soundKey(m[1]) === soundKey("tab")))
       ? null
@@ -653,7 +653,8 @@ function looseIntent(t: string): Intent | null {
   if (words.length <= 5 && /\b(?:sleep|goodnight|good night|nap)\b/.test(t) && !/\bdon'?t\b|\bnot\b/.test(t)) {
     return { type: "sleep" };
   }
-  if (/\bscroll|^(?:go|move|page|keep going|roll) (?:up|down)\b|^keep (?:scrolling|going)/.test(t) && words.length <= 8) {
+  // "Don't scroll past this video" is someone talking, not "scroll down".
+  if (/\bscroll|^(?:go|move|page|keep going|roll) (?:up|down)\b|^keep (?:scrolling|going)/.test(t) && words.length <= 8 && !/\b(?:don'?t|do not|never|not)\b/.test(t)) {
     const direction: ScrollDirection = /\btop\b/.test(t)
       ? "top"
       : /\bbottom\b/.test(t)

@@ -509,3 +509,17 @@ describe("what gala visitors type", () => {
     expect(parseCommand("show links")).toEqual({ type: "showNumbers" });
   });
 });
+
+describe("talk on TV or around the computer that has a command word in it", () => {
+  it("isn't run as that command", () => {
+    for (const said of ["don't scroll past this video", "type of person", "search and rescue", "find your passion", "close your eyes and relax"]) {
+      expect(parseCommand(said), said).toBeNull();
+    }
+    // The commands themselves still work.
+    expect(parseCommand("type of mice and men")).toBeNull();
+    expect(parseCommand("type hello")).toMatchObject({ type: "type", text: "hello" });
+    expect(parseCommand("search for rescue dogs")).toMatchObject({ type: "search", query: "rescue dogs" });
+    expect(parseCommand("close the youtube tab")).toMatchObject({ type: "closeNamedTab", query: "youtube" });
+    expect(parseCommand("keep scrolling")).toMatchObject({ type: "scroll", direction: "down" });
+  });
+});
