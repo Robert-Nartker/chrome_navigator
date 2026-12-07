@@ -484,6 +484,24 @@ test("“go back” right after clicking a link to a slow page goes back to wher
   await expect(site).toHaveURL(/about\.html/);
 });
 
+test("a command right after clicking a link to a slow page acts on the new page, not the one being left", async ({ panel, site, context, baseUrl }) => {
+  // Found on Hacker News and Wikipedia: "click giant panda", then "list the headings" listed the old page's.
+  await context.route("**/slow-article.html", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.fulfill({ contentType: "text/html", body: "<title>Slow article</title><h1>Slow article</h1><h2>Arrived section</h2><p>Text.</p>" });
+  });
+  const port = new URL(baseUrl).port;
+  await run(panel, `go to localhost:${port}/about.html`);
+  await expect(site).toHaveURL(/about\.html/);
+  await site.evaluate(() => {
+    document.body.innerHTML = `<h1>Old page</h1><h2>Leaving section</h2><a href="/slow-article.html" style="display:block;font-size:20px;padding:8px">Slow article</a>`;
+  });
+  await run(panel, "click slow article");
+  await run(panel, "list the headings");
+  await expect(site).toHaveURL(/slow-article\.html/);
+  await expect(panel.locator("#log li.navi .text").last()).toContainText("Arrived section");
+});
+
 test("“open” opens a new tab; “go back” is the browser's back button and never closes a tab; “go to” stays in this tab", async ({
   panel,
   site,

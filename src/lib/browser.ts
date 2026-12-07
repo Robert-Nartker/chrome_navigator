@@ -87,11 +87,17 @@ const PAGE_TIMEOUT_MS = 20_000;
 /** Sends a request to the page, injecting the content script first if needed. */
 async function sendToPage(tab: chrome.tabs.Tab, req: ContentRequest): Promise<ContentResponse> {
   if (tab.id === undefined) throw new Error("No tab to control.");
+  // A page still on its way (a link clicked a moment ago): act on it once it's there, not on the page
+  // being left, where the action is lost ("click past", then "scroll down" on Hacker News scrolled the
+  // old page).
+  const tabId = tab.id;
+  const live = await chrome.tabs.get(tabId).catch(() => undefined);
+  if (live?.pendingUrl) tab = await waitForLoad(tabId);
   if (!isWebUrl(tab.url)) throw new RestrictedPageError(tab.url);
   const send = () =>
     new Promise<ContentResponse | undefined>((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error(`The page didn't answer within ${PAGE_TIMEOUT_MS / 1000} seconds.`)), PAGE_TIMEOUT_MS);
-      (chrome.tabs.sendMessage(tab.id!, req) as Promise<ContentResponse | undefined>).then(
+      (chrome.tabs.sendMessage(tabId, req) as Promise<ContentResponse | undefined>).then(
         (res) => (clearTimeout(timer), resolve(res)),
         (err: unknown) => (clearTimeout(timer), reject(err)),
       );
@@ -108,7 +114,7 @@ async function sendToPage(tab: chrome.tabs.Tab, req: ContentRequest): Promise<Co
     if (!/Receiving end does not exist|Could not establish connection/i.test(message)) throw err;
     // Tabs opened before the extension was installed have no content script yet.
     try {
-      await inject(tab.id);
+      await inject(tabId);
     } catch {
       throw new RestrictedPageError(tab.url);
     }
