@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Navi: table sign</title>
+<!-- Letter, landscape, for the front of the table or a stand. Render with render.mjs. -->
+<style>
+  @page { size: 11in 8.5in; margin: 0; }
+  :root { --ink: #16162a; --muted: #4a4b60; --rule: #cfd0de; --indigo: #312e81; --violet: #6d28d9; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { width: 11in; height: 8.5in; font: 400 18pt/1.35 "IBM Plex Sans", sans-serif; color: var(--ink);
+    -webkit-print-color-adjust: exact; print-color-adjust: exact; display: flex; flex-direction: column; }
+  .band { height: 0.22in; background: linear-gradient(105deg, #17153d 0%, #1f1b50 32%, #2f2478 66%, #4a2a98 100%); }
+  main { flex: 1; display: grid; grid-template-columns: 1fr auto; gap: 0.6in; align-items: center; padding: 0 0.8in; }
+  .kicker { font: 600 14pt/1 "IBM Plex Mono", monospace; letter-spacing: 0.12em; text-transform: uppercase; color: var(--violet); margin: 0 0 18pt; }
+  h1 { font: 700 60pt/1.04 "IBM Plex Sans", sans-serif; letter-spacing: -0.02em; margin: 0; }
+  p.sub { font-size: 24pt; color: var(--muted); margin: 22pt 0 0; max-width: 6.4in; }
+  .qr { width: 2.4in; text-align: center; font: 600 13pt/1.3 "IBM Plex Sans", sans-serif; }
+  .qr img { width: 2.4in; height: 2.4in; display: block; margin-bottom: 10pt; }
+  .qr span { display: block; white-space: nowrap; font: 500 11pt/1.3 "IBM Plex Mono", monospace; color: var(--indigo); }
+  footer { display: flex; justify-content: space-between; padding: 0 0.8in 0.5in; font-size: 13pt; color: var(--muted); }
+</style>
+</head>
+<body>
+  <div class="band"></div>
+  <main>
+    <div>
+      <p class="kicker">Hands-free web browsing with agentic AI</p>
+      <h1>No mouse here.<br>Type what you'd say.</h1>
+      <p class="sub">Navi is built for people who can't use a mouse or see the screen. In a room this loud, typing stands in for your voice.</p>
+    </div>
+    <div class="qr"><img src="../../poster/qr.svg" alt="">Website, video and install<span>chrome-navigator.vercel.app</span></div>
+  </main>
+  <footer><span>Try the commands on the card</span><span>Speech is recognized on the computer · free and open source</span></footer>
+</body>
+</html>

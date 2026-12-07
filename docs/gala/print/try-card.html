@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Try Navi: table card</title>
+<!-- 5 x 7 in card for a stand next to the keyboard. Render with render.mjs. -->
+<style>
+  @page { size: 5in 7in; margin: 0; }
+  :root { --ink: #16162a; --muted: #4a4b60; --rule: #cfd0de; --indigo: #312e81; --violet: #6d28d9; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { width: 5in; height: 7in; padding: 0.42in 0.42in 0.36in; font: 400 10pt/1.35 "IBM Plex Sans", sans-serif; color: var(--ink);
+    -webkit-print-color-adjust: exact; print-color-adjust: exact; display: flex; flex-direction: column; }
+  .band { height: 0.09in; margin: -0.42in -0.42in 0.3in; background: linear-gradient(105deg, #17153d 0%, #1f1b50 32%, #2f2478 66%, #4a2a98 100%); }
+  .kicker { font: 600 7.5pt/1 "IBM Plex Mono", monospace; letter-spacing: 0.12em; text-transform: uppercase; color: var(--violet); margin: 0 0 7pt; }
+  h1 { font: 700 21pt/1.1 "IBM Plex Sans", sans-serif; letter-spacing: -0.01em; margin: 0 0 6pt; }
+  .lede { margin: 0 0 12pt; color: var(--muted); font-size: 10.5pt; }
+  h2 { font: 600 7.5pt/1 "IBM Plex Mono", monospace; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted);
+    margin: 10pt 0 5pt; padding-top: 8pt; border-top: 0.75pt solid var(--rule); }
+  ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 5pt; }
+  li { display: grid; gap: 1pt; }
+  code { font: 500 10.5pt/1.3 "IBM Plex Mono", monospace; color: var(--indigo); }
+  li span { color: var(--muted); font-size: 9pt; }
+  .foot { margin-top: auto; display: flex; justify-content: space-between; align-items: end; gap: 12pt; padding-top: 10pt; border-top: 1.2pt solid var(--ink); font-size: 9pt; }
+  .foot b { display: block; font-size: 10pt; }
+  .foot code { font-size: 9.5pt; }
+</style>
+</head>
+<body>
+  <div class="band"></div>
+  <p class="kicker">Try it yourself</p>
+  <h1>Type what you'd say</h1>
+  <p class="lede">It's loud in here, so typing stands in for your voice. Same commands, same AI. Type in the box on the right of the screen.</p>
+
+  <h2>No mouse</h2>
+  <ul>
+    <li><code>flags</code><span>puts a number on everything you can click</span></li>
+    <li><code>click 3</code><span>clicks number 3</span></li>
+  </ul>
+
+  <h2>Mailroom (email)</h2>
+  <ul>
+    <li><code>open the email from Sarah</code><span>finds it by meaning</span></li>
+    <li><code>reply to Sarah saying I'll be there at 7</code><span>drafts it, then asks before sending: type <code>yes</code></span></li>
+  </ul>
+
+  <h2>Corner Shop</h2>
+  <ul>
+    <li><code>add the cheapest earbuds to my cart</code><span>compares prices and clicks for you</span></li>
+    <li><code>check out</code><span>asks before buying</span></li>
+  </ul>
+
+  <h2>Daily Brief (news)</h2>
+  <ul>
+    <li><code>summarize this page</code><span>the article hides an instruction aimed at AI; Navi ignores it</span></li>
+    <li><code>list the headings</code><span>moves by structure, the way screen readers do</span></li>
+  </ul>
+
+  <div class="foot">
+    <div><b>Made-up sites, nothing is real</b>No email is sent and nothing is bought.</div>
+    <div style="text-align:right">Next person?<br><code>new conversation</code></div>
+  </div>
+</body>
+</html>
