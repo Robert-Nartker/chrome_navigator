@@ -35,7 +35,7 @@ Compare: which got commands right first time more often, which felt faster, whic
 - [ ] A YouTube video embedded in an article or a course page (not on youtube.com): "pause", "mute", "volume 30".
 - [ ] A feed or a shop grid: "what's on this page?" or "which one has the best reviews?" should know about every item, not just the first.
 - [ ] Have a video or TV talking nearby for a minute while Navi is awake: does anything run that you didn't say?
-- [ ] The gala playground (`site/play/index.html` from the repo, or `/play` on the website once deployed) in a Chrome window with Navi's panel open: the try card's commands.
+- [ ] The gala playground in a Chrome window with Navi's panel open: the try card's commands. Open `/play` on the website once it's deployed, or serve the repo's site: `cd site && python3 -m http.server 8000`, then `localhost:8000/play` (Navi doesn't run on pages opened as files).
 
 ## New this week
 
