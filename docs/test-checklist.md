@@ -26,6 +26,17 @@ Do the listening checks above twice, once with each, in the same place with the 
 
 Compare: which got commands right first time more often, which felt faster, which woke more reliably on "Hey Navi", and which acted on talk not meant for it. The usage log records which recognizer heard each command, so one CSV covers both.
 
+## New on December 7 (about 10 minutes; Navi Pro needs credit in the OpenAI account)
+
+- [ ] On a Wikipedia article: "read this page". It should start with the article's title and "From Wikipedia, the free encyclopedia", not "110 languages, Article, Talk…". Then "stop".
+- [ ] On Wikipedia: "click main menu", then "click tools". Both open their menus.
+- [ ] Click a link by voice, then right away say "list the headings" (or "scroll down"): it should act on the new page. Then "go back" right after clicking a link: you land on the page you clicked from.
+- [ ] Something with two parts: "look up giant pandas and tell me what they eat". Navi answers (about bamboo) instead of searching for the whole sentence. "Click save and close" on a form with that button still clicks it at once.
+- [ ] A YouTube video embedded in an article or a course page (not on youtube.com): "pause", "mute", "volume 30".
+- [ ] A feed or a shop grid: "what's on this page?" or "which one has the best reviews?" should know about every item, not just the first.
+- [ ] Have a video or TV talking nearby for a minute while Navi is awake: does anything run that you didn't say?
+- [ ] The gala playground (`site/play/index.html` from the repo, or `/play` on the website once deployed) in a Chrome window with Navi's panel open: the try card's commands.
+
 ## New this week
 
 - [ ] Dictation: click into a text box (or say "next field"), say "type Dear Sarah, thanks!", then "type see you soon". Expect "Dear Sarah, thanks! see you soon". Then "delete that" and "delete the last word".
