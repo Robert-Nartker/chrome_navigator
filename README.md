@@ -234,6 +234,7 @@ npm run bench:mock        # checks the harness with fake API replies (free)
 - Change models with `--routers a,b` and `--agents model@effort,...`, e.g. `--agents claude-opus-5-5@medium`.
 - `--budget` stops testing a model once it has spent that much. The default is $1.00 per model.
 - `--relay` sends the extension's API calls from Node instead of the test browser. Use it behind an HTTPS proxy the browser doesn't trust (corporate networks, cloud sandboxes); Node checks certificates as usual.
+- Other task sets: `--sites DIR --task-file FILE` runs another folder of pages and its tasks (`--sites site/play --task-file bench/gala-tasks.json` is the gala playground); `--proxy` loads real sites through `HTTPS_PROXY` for task files whose `site` is a full address (`bench/real-*.json`: Wikipedia, Hacker News). `--source typed` runs commands as typed in the panel instead of spoken; `--fresh-thread` starts each task in a new conversation, so tasks don't see each other's commands; `--set key=value` changes a Navi setting for the run; `--router-cases FILE` runs other router phrases.
 
 **Output:**
 - Tables of accuracy, latency and cost per call or per task.
