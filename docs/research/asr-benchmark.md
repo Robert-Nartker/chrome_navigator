@@ -10,7 +10,8 @@ How well Navi understands spoken commands, measured on audio instead of guessed:
 2. **Single words are the hardest, and short words come back empty.** Real people saying single words: Parakeet wrote nothing at all for 22% of them through a noisy headset, and "uh"/"um"/"oh" for many more. Now Navi plays its "didn't catch that" sound when that happens, instead of staying silent.
 3. **Whisper small hears headsets better than Parakeet.** Real people's single words, exactly right: 78% vs 62% through a narrowband headset, 57% vs 38% with room noise, 86% vs 79% clean. It never comes back empty. Navi now offers it ("use Whisper"), and the headset warning suggests it.
 4. **Navi's parser now recovers more of what's misheard** ("a play", "new tabs", "delete the lost word", "switch to top 3", "open youtuber"): +2 points overall, +4 to +9 points on single words.
-5. **Not the cause, mostly:** on synthetic voices Navi's speech detector found the phrase in 99–100% of clips; on real people's single words through a headset it lost 11% as too short, which it now hands on as faint phrases (below). Turning the audio up first changed nothing.
+5. **Cohere Transcribe 2 Nano (added December 9) hears about as well as Whisper small, and is faster than it on a processor.** Real people's single words: 91% / 73% / 61% exact (good mic / headset / headset with noise), against Whisper's 89 / 74 / 63 and Parakeet's 78 / 61 / 50. A one-second word on a processor: 1.1 s, against Whisper's 5.8 and Parakeet's 0.2. [Details](#cohere-transcribe-2-nano-december-9-2026).
+6. **Not the cause, mostly:** on synthetic voices Navi's speech detector found the phrase in 99–100% of clips; on real people's single words through a headset it lost 11% as too short, which it now hands on as faint phrases (below). Turning the audio up first changed nothing.
 
 ## Commands (80 phrases, Kokoro voices)
 
@@ -81,6 +82,22 @@ Wrong commands stayed at 1–3% in every column.
 | Narrowband + room noise | 55% / 3% / 29% | **62%** / 5% / **34%** |
 
 Whisper doesn't lose on longer commands. With room noise it gets more right, but also runs a wrong command slightly more often (5% vs 3%), something to watch in the usage log.
+
+## Cohere Transcribe 2 Nano (December 9, 2026)
+
+Cohere's open model (450M parameters), as Navi runs it (`bench/asr/transcribe-cohere.mjs`: the same browser files, ONNX Runtime Web, features, prompt and decoding), against Parakeet and Whisper small, on a fresh real-people set: 431 single words from Speech Commands' test split as Hugging Face hosts it (its file names differ, so these aren't the 520 clips above; compare within this table only), each given a second of silence on either side, put through the headset simulation, and cut by Navi's speech detector (`navicut.py`, faint phrases from 64 ms). A recording the detector dropped counts as a miss.
+
+| Audio | Exact word: Parakeet (padded, as Navi) | Whisper small | **Cohere** | Cohere + 0.25 s padding |
+|---|---|---|---|---|
+| Their mic | 78% | 89% | **91%** | 92% |
+| Bluetooth narrowband | 61% | 74% | **73%** | 75% |
+| Narrowband + room noise | 50% | 63% | **61%** | 60% |
+
+The command meant ran (Navi's parser on the transcript, of the phrases the detector found): their mic Parakeet 90%, Whisper 96%, Cohere 95%; narrowband 83% / 94% / 90%; with room noise 79% / 88% / 85%. Wrong commands 1–3% for all three. Cohere came back empty 6–10 times of 431 (Parakeet 6–25, Whisper 0–1).
+
+- **Accuracy: about Whisper small's, well above Parakeet's.** Cohere gets 11–13 points more single words right than Parakeet in every condition, and within 2 points of Whisper (ahead on a good mic, just behind through a headset).
+- **Speed, on a processor** (this test machine, 2 threads as Navi uses, in Chromium; a one-second word, median of 10): Parakeet 0.2 s, **Cohere 1.1 s**, Whisper small 5.8 s. Cohere's encoder takes about 0.7 s and each word piece of output about 0.1 s here. On a graphics chip all three are much faster; that couldn't be measured here (no graphics chip), so how Cohere compares with Parakeet there is still to be tried on a real computer.
+- **Padding** (Parakeet's 0.25 s of silence around the phrase) was mixed for Cohere: +6 words on a good mic, −7 with room noise, and wrong commands 2% → 4% with noise. Navi doesn't pad for Cohere.
 
 ## Things tried that didn't help (enough)
 

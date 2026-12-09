@@ -26,6 +26,13 @@ Do the listening checks above twice, once with each, in the same place with the 
 
 Compare: which got commands right first time more often, which felt faster, which woke more reliably on "Hey Navi", and which acted on talk not meant for it. The usage log records which recognizer heard each command, so one CSV covers both.
 
+## New on December 9: Cohere Transcribe (about 5 minutes, plus a 0.5 GB download)
+
+- [ ] Say "use Cohere" (or choose it in Settings → Recognizer). Navi says "Switching to Cohere." Chrome's recognizer listens while it downloads; then the panel's "Hears:" line says "Cohere (on-device, graphics chip)". If it says "processor" on your MacBook, tell me.
+- [ ] Say ten everyday commands with your usual mic, and a few single words ("stop", "up", "down"). Do they run, and how long after you stop talking? (If Navi says Cohere is slow here, that's the timing I couldn't measure without a graphics chip.)
+- [ ] Turn Navi off and on: Cohere loads again without downloading.
+- [ ] "Which recognizer are you using?" says Cohere. "Use Parakeet" switches back.
+
 ## New on December 7 (about 10 minutes; Navi Pro needs credit in the OpenAI account)
 
 - [ ] On a Wikipedia article: "read this page". It should start with the article's title and "From Wikipedia, the free encyclopedia", not "110 languages, Article, Talk…". Then "stop".
