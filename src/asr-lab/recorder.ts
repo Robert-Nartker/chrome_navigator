@@ -60,13 +60,15 @@ export function recordingFile(device: string, clips: Recording[]): string {
 
 /**
  * Records each prompt for CLIP_S seconds, with the mic settings Navi listens with (echo cancellation on,
- * noise suppression off, automatic gain on) and the mic chosen in Navi's settings.
+ * noise suppression off, automatic gain on) and the mic chosen in Navi's settings. `before`: awaited
+ * before each prompt's recording starts (the speech check says the prompt aloud first).
  */
 export async function recordPrompts(
   deviceId: string,
   onPrompt: (text: string, index: number) => void,
   signal: AbortSignal,
   clipSeconds = CLIP_S,
+  options: { prompts?: string[]; before?: (text: string, index: number) => Promise<void>; onLevel?: (level: number) => void } = {},
 ): Promise<{ device: string; clips: Recording[] }> {
   const audio: MediaTrackConstraints = { echoCancellation: true, noiseSuppression: false, autoGainControl: true, channelCount: 1 };
   const stream = await navigator.mediaDevices
@@ -76,15 +78,25 @@ export async function recordPrompts(
   const ctx = new AudioContext({ sampleRate: RATE });
   let chunks: Float32Array[] = [];
   const node = ctx.createScriptProcessor(1024, 1, 1);
-  node.onaudioprocess = (e) => chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+  node.onaudioprocess = (e) => {
+    const chunk = new Float32Array(e.inputBuffer.getChannelData(0));
+    chunks.push(chunk);
+    if (options.onLevel) {
+      let sum = 0;
+      for (const s of chunk) sum += s * s;
+      options.onLevel(Math.sqrt(sum / chunk.length));
+    }
+  };
   ctx.createMediaStreamSource(stream).connect(node);
   node.connect(ctx.destination);
   const clips: Recording[] = [];
   try {
-    for (const [i, text] of PROMPTS.entries()) {
+    for (const [i, text] of (options.prompts ?? PROMPTS).entries()) {
+      if (signal.aborted) break;
+      onPrompt(text, i);
+      await options.before?.(text, i);
       if (signal.aborted) break;
       chunks = [];
-      onPrompt(text, i);
       await new Promise((resolve) => setTimeout(resolve, clipSeconds * 1000));
       const pcm = new Float32Array(chunks.reduce((n, c) => n + c.length, 0));
       let at = 0;
@@ -100,4 +112,27 @@ export async function recordPrompts(
     void ctx.close();
   }
   return { device, clips };
+}
+
+/**
+ * Turns Navi off while something records the mic (it would act on the commands being read out: "close
+ * tab", "go back"), if it was on. Returns what puts it back as it was, asleep or awake; that also runs if
+ * the tab closes meanwhile.
+ */
+export async function pauseNavi(): Promise<() => void> {
+  const wasOn = (await chrome.storage.local.get("naviOff")).naviOff === false;
+  if (!wasOn) return () => undefined;
+  const hello = (await chrome.runtime.sendMessage({ type: "navi:hello" }).catch(() => null)) as { ears?: { awake?: boolean } } | null;
+  const wasAsleep = hello?.ears?.awake === false;
+  // One message, so it still happens when this tab is closing.
+  const turnBackOn = () => void chrome.runtime.sendMessage({ type: "navi:listen", on: true, asleep: wasAsleep }).catch(() => undefined);
+  await chrome.runtime.sendMessage({ type: "navi:listen", on: false }).catch(() => undefined);
+  addEventListener("pagehide", turnBackOn);
+  let done = false;
+  return () => {
+    if (done) return;
+    done = true;
+    removeEventListener("pagehide", turnBackOn);
+    turnBackOn();
+  };
 }

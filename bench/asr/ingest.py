@@ -8,8 +8,8 @@ import base64, json, os, sys
 
 src, out = sys.argv[1:3]
 data = json.load(open(src))
-if data.get("kind") != "navi-mic-recording":
-    raise SystemExit("Not a recording from Navi's recognizer tester.")
+if data.get("kind") != "navi-mic-recording" or "clips" not in data:
+    raise SystemExit("Not a recording from Navi's recognizer tester or speech check (save the speech check with “Include my recordings”).")
 os.makedirs(out, exist_ok=True)
 index, texts = [], []
 for i, clip in enumerate(data["clips"]):

@@ -138,6 +138,7 @@ const SAID = [
     "use Parakeet",
     "use Whisper",
     "use Cohere",
+    "check my speech",
     "use Chrome's recognizer",
     "which recognizer are you using",
     "change the shortcut",

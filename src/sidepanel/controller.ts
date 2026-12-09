@@ -1230,6 +1230,14 @@ export class Controller {
         await chrome.runtime.openOptionsPage();
         await this.confirm("Opened Navi's settings");
         return;
+      case "speechCheck": {
+        // Said first: the page starts at once, pausing Navi while the user repeats its commands.
+        const text = "Opening the speech check. Repeat each command after me, then I'll show which recognizer understood you best.";
+        this.navi(text);
+        await this.say(text);
+        await chrome.tabs.create({ url: chrome.runtime.getURL("speech-check.html?start=1"), active: true, windowId: await naviWindowId() });
+        return;
+      }
       case "stayAwake": {
         await saveSettings({ stayAwake: intent.on });
         const minutes = Math.max(1, Math.round(this.getSettings().sessionTimeoutSec / 60));

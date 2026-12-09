@@ -62,3 +62,24 @@ export function cleanTranscript(text: string): string {
   if (loop && (!loop[2] || loop[1].toLowerCase().startsWith(loop[2].toLowerCase().replace(/[.,!?]$/, "")))) return loop[1];
   return words;
 }
+
+/**
+ * Silence added before and after a phrase for Parakeet: real people's single words through a Bluetooth
+ * headset, cut as Navi cuts them, came out right 58% → 61% of the time with it (bench/asr, navicut.py).
+ * Whisper pads its own input to 30 seconds; for Cohere it was mixed (better on a good mic, worse in noise).
+ */
+const PARAKEET_PAD_S = 0.25;
+
+/** With silence on both sides, for a model that hears short phrases better that way. */
+export function padded(pcm: Float32Array, seconds: number): Float32Array {
+  if (seconds <= 0) return pcm;
+  const pad = Math.round(16000 * seconds);
+  const out = new Float32Array(pcm.length + 2 * pad);
+  out.set(pcm, pad);
+  return out;
+}
+
+/** A phrase as Navi hands it to this model (16 kHz). */
+export function modelInput(kind: ModelRecognizer, pcm: Float32Array): Float32Array {
+  return kind === "parakeet" ? padded(pcm, PARAKEET_PAD_S) : pcm;
+}

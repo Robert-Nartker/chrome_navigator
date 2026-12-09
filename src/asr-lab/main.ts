@@ -1,7 +1,7 @@
 // Speech recognizer tester: pick a model, talk, and watch it transcribe live; switch models while talking.
 // "Compare" runs every loaded model on each finished phrase, so they're judged on the same audio.
 
-import { CLIP_S, PROMPTS, recordPrompts, recordingFile } from "./recorder";
+import { CLIP_S, PROMPTS, pauseNavi, recordPrompts, recordingFile } from "./recorder";
 import type { QwenFilesRequest } from "./qwen-files";
 import { startDevReload } from "../lib/dev-reload";
 import { type Vad, loadVad } from "../voice/vad";
@@ -464,19 +464,8 @@ $<HTMLButtonElement>("#rec-start").addEventListener("click", async () => {
   }
   recording = new AbortController();
   button.textContent = "Stop";
-  // Navi would act on the commands being read out ("close tab", "go back"): off while recording, and
-  // back on afterwards if it was on.
-  const wasOn = (await chrome.storage.local.get("naviOff")).naviOff === false;
-  // Asleep (waiting for "wake up") or awake: put back as it was.
-  const hello = (await chrome.runtime.sendMessage({ type: "navi:hello" }).catch(() => null)) as { ears?: { awake?: boolean } } | null;
-  const wasAsleep = hello?.ears?.awake === false;
-  // One message, so it still happens when this tab is closing.
-  const turnBackOn = () => void chrome.runtime.sendMessage({ type: "navi:listen", on: true, asleep: wasAsleep }).catch(() => undefined);
-  if (wasOn) {
-    await chrome.runtime.sendMessage({ type: "navi:listen", on: false }).catch(() => undefined);
-    // Closing this tab mid-recording mustn't leave Navi off.
-    addEventListener("pagehide", turnBackOn);
-  }
+  // Navi would act on the commands being read out: off while recording, then back as it was.
+  const resume = await pauseNavi();
   try {
     const stored = (await chrome.storage.local.get("settings")).settings as { micDeviceId?: string } | undefined;
     // Tests record shorter clips.
@@ -504,9 +493,6 @@ $<HTMLButtonElement>("#rec-start").addEventListener("click", async () => {
   } finally {
     recording = null;
     button.textContent = "Start recording";
-    if (wasOn) {
-      removeEventListener("pagehide", turnBackOn);
-      turnBackOn();
-    }
+    resume();
   }
 });

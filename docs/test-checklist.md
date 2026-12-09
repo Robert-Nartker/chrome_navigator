@@ -29,7 +29,8 @@ Compare: which got commands right first time more often, which felt faster, whic
 ## New on December 9: Cohere Transcribe (about 5 minutes, plus a 0.5 GB download)
 
 - [ ] Say "use Cohere" (or choose it in Settings → Recognizer). Navi says "Switching to Cohere." Chrome's recognizer listens while it downloads; then the panel's "Hears:" line says "Cohere (on-device, graphics chip)". If it says "processor" on your MacBook, tell me.
-- [ ] Say ten everyday commands with your usual mic, and a few single words ("stop", "up", "down"). Do they run, and how long after you stop talking? (If Navi says Cohere is slow here, that's the timing I couldn't measure without a graphics chip.)
+- [ ] Say "check my speech" and repeat the 12 commands. The results table compares Parakeet, Whisper and Cohere on your voice, mic and graphics chip: commands understood and the wait after you stop talking. That's the timing I couldn't measure without a graphics chip. Save the results (tick "Include my recordings") and send me the file.
+- [ ] Say ten everyday commands with Cohere on: does the wait feel like the table says?
 - [ ] Turn Navi off and on: Cohere loads again without downloading.
 - [ ] "Which recognizer are you using?" says Cohere. "Use Parakeet" switches back.
 

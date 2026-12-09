@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Speech check · Navi</title>
+    <link rel="stylesheet" href="shared.css" />
+    <style>
+      main { display: grid; gap: 16px; }
+      section[hidden] { display: none; }
+      .card h2 { margin: 0 0 6px; font-size: 16px; }
+      .card p { margin: 6px 0; color: var(--muted); }
+      fieldset { margin: 12px 0 0; padding: 0; border: 0; }
+      legend { margin-bottom: 4px; font-weight: 600; font-size: 13px; }
+      fieldset label { display: flex; gap: 8px; align-items: baseline; margin: 4px 0; font-weight: 400; }
+      fieldset .note { color: var(--muted); font-size: 12px; }
+      .steps { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 12px; color: var(--muted); }
+      .steps li { padding: 3px 10px; border-radius: 999px; background: var(--surface); }
+      .steps li[aria-current="step"] { background: var(--accent); color: var(--on-accent, #fff); }
+      #prompt { margin: 8px 0; min-height: 1.3em; font-size: 34px; font-weight: 600; }
+      .meter { height: 6px; border-radius: 3px; background: var(--surface); overflow: hidden; }
+      .meter div { height: 100%; width: 0; background: var(--accent); }
+      progress { width: 100%; }
+      table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+      th, td { padding: 8px 6px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+      td.num { font-variant-numeric: tabular-nums; }
+      tr.best td { font-weight: 600; }
+      #verdict { font-size: 17px; color: var(--text); }
+      .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+      details { margin-top: 10px; }
+      details table { font-size: 13px; }
+      caption { text-align: left; }
+    </style>
+  </head>
+  <body class="page">
+    <header class="page-header">
+      <img src="icons/icon48.png" width="28" height="28" alt="" />
+      <div>
+        <h1>Speech check</h1>
+        <p class="lead">Find the speech recognizer that hears you best on this computer, with your mic and your voice. About three minutes, plus downloads the first time. Everything runs on this computer.</p>
+      </div>
+    </header>
+    <main>
+      <ol class="steps" aria-label="Steps">
+        <li data-step="ask">1. Your setup</li>
+        <li data-step="record">2. Say 12 commands</li>
+        <li data-step="test">3. Test the recognizers</li>
+        <li data-step="results">4. Results</li>
+      </ol>
+
+      <section id="ask" class="card" aria-labelledby="ask-title">
+        <h2 id="ask-title">Your setup</h2>
+        <p>Navi will say (and show) 12 commands, one at a time. Repeat each one after it, the way you'd talk to Navi. Navi stops listening meanwhile, so nothing runs.</p>
+        <fieldset>
+          <legend>Which mic will you use with Navi?</legend>
+          <label><input type="radio" name="mic" value="builtin" /> The computer's own</label>
+          <label><input type="radio" name="mic" value="wired" /> A wired or USB headset or mic</label>
+          <label><input type="radio" name="mic" value="bluetooth" /> A Bluetooth headset (AirPods and the like)</label>
+          <p id="mic-name" class="note"></p>
+        </fieldset>
+        <fieldset>
+          <legend>Where you'll use it</legend>
+          <label><input type="radio" name="room" value="quiet" checked /> A quiet room</label>
+          <label><input type="radio" name="room" value="some" /> Some noise (a fan, a TV in another room)</label>
+          <label><input type="radio" name="room" value="noisy" /> Noisy (people talking, a café)</label>
+        </fieldset>
+        <fieldset id="models">
+          <legend>Recognizers to test</legend>
+        </fieldset>
+        <p id="hardware" class="note"></p>
+        <div class="actions"><button id="start" class="primary">Start the check</button></div>
+      </section>
+
+      <section id="record" class="card" aria-labelledby="record-title" hidden>
+        <h2 id="record-title">Say each command after Navi</h2>
+        <p id="record-progress" aria-live="polite"></p>
+        <p id="prompt" aria-live="assertive"></p>
+        <div class="meter" aria-hidden="true"><div id="level"></div></div>
+        <div class="actions"><button id="stop">Stop</button></div>
+      </section>
+
+      <section id="test" class="card" aria-labelledby="test-title" hidden>
+        <h2 id="test-title">Testing the recognizers on your recordings</h2>
+        <p id="test-status" role="status" aria-live="polite"></p>
+        <progress id="test-progress" max="1" value="0" aria-labelledby="test-status"></progress>
+      </section>
+
+      <section id="results" class="card" aria-labelledby="results-title" hidden>
+        <h2 id="results-title">Results</h2>
+        <p id="verdict" role="status" aria-live="polite"></p>
+        <table>
+          <caption class="note">Each recognizer on the commands you said</caption>
+          <thead><tr><th scope="col">Recognizer</th><th scope="col">Commands understood</th><th scope="col">Wait after you stop talking</th><th scope="col">Runs on</th></tr></thead>
+          <tbody id="scores"></tbody>
+        </table>
+        <p class="note">The wait is Navi's pause to be sure you've finished (0.35 s) plus the recognizer's time, the middle value over your commands. Chrome's own recognizer can't be run on recordings, so it isn't in this check.</p>
+        <div class="actions" id="use"></div>
+        <details>
+          <summary>What each recognizer heard</summary>
+          <table><thead id="heard-head"></thead><tbody id="heard"></tbody></table>
+        </details>
+        <div class="actions">
+          <button id="save">Save results</button>
+          <label class="check"><input id="include-audio" type="checkbox" /> Include my recordings (for whoever tunes Navi)</label>
+          <button id="again">Check again</button>
+        </div>
+        <p id="saved" class="note" aria-live="polite"></p>
+      </section>
+    </main>
+    <script type="module" src="speech-check.js"></script>
+  </body>
+</html>

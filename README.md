@@ -91,7 +91,7 @@ From then on, `npm run dev` checks GitHub every 10 seconds. When new commits lan
 | Kind | Examples |
 |---|---|
 | On / off, wake / sleep | "turn off", "wake up" (or "Hey Navi"), "go to sleep", "that's all"; Ctrl+Space for one command (push to talk), and "turn on" through it |
-| Listening | "stay awake", "you can sleep when I'm quiet", "start when Chrome opens", "start off when Chrome opens", "change the shortcut"; "use Parakeet", "use Whisper", "use Chrome's recognizer", "which recognizer are you using?" |
+| Listening | "stay awake", "you can sleep when I'm quiet", "start when Chrome opens", "start off when Chrome opens", "change the shortcut"; "use Parakeet", "use Whisper", "use Cohere", "use Chrome's recognizer", "which recognizer are you using?", "check my speech" (the speech check, below) |
 | Scroll | "scroll down", "scroll up a little", "go to the top", "page down" |
 | Pages | "go back" (the browser's back button), "forward", "refresh" |
 | Sites | "open YouTube", "go to github dot com", "open gmail in a new tab" |
@@ -175,6 +175,10 @@ Personal commands run instantly, with no AI call. Each step either opens a web a
 - **Confirmation:** by default the agent asks before sending, posting, buying, deleting, or closing a tab with typing that isn't sent or saved. YOLO mode (the side panel switch) asks only before payments, financial details and passwords, and has no step limit.
 - **Prompt injection:** page text is marked as untrusted data, and the agent is told never to follow instructions found in it.
 - **API key:** stored in `chrome.storage.local` in your browser profile only.
+
+## Speech check: which recognizer hears you best
+
+Say "check my speech" (or open **Settings → Listening → Speech check**). Like calibrating a game's wheel and pedals: it asks which mic you'll use and how noisy it is, then says (and shows) 12 commands for you to repeat. Navi stops listening meanwhile. Each on-device recognizer you tick (Parakeet, Whisper, Cohere) then runs on your recordings exactly as Navi would run it here: cut by Navi's speech detector, on your graphics chip or processor. The results show, for each, how many commands it understood and how long you'd wait after you stop talking, and suggest the quickest of those that hear you best, with a button to switch. **Save results** writes a file with what each heard and how fast (and, if you tick it, your recordings, which `bench/asr/ingest.py` turns into a benchmark set). Chrome's own recognizer can't run on recordings, so it isn't in the check.
 
 ## Voice lab: compare voices
 

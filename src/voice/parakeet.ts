@@ -10,7 +10,7 @@ import type { AsrReply, AsrRequest } from "../asr-lab/worker";
 import { DEFAULT_TUNING, PhraseDetector, RATE, loudness } from "./phrases";
 import { type Vad, loadVad } from "./vad";
 import { hasWebGpu } from "./gpu";
-import { type ModelRecognizer, RECOGNIZER_NAMES, cleanTranscript, modelFor } from "./parakeet-langs";
+import { type ModelRecognizer, RECOGNIZER_NAMES, cleanTranscript, modelFor, modelInput } from "./parakeet-langs";
 
 /** While talking, the phrase so far is transcribed at most this often for the live caption. */
 const LIVE_EVERY_MS = 1000;
@@ -18,21 +18,7 @@ const LIVE_EVERY_MS = 1000;
 const LIVE_MAX_S = 6;
 /** An empty transcript of a phrase this short was most likely a command said unclearly (longer: other noise). */
 const UNCLEAR_MAX_MS = 3000;
-/**
- * Silence added before and after a phrase for Parakeet: real people's single words through a Bluetooth
- * headset, cut as Navi cuts them, came out right 58% → 61% of the time with it (bench/asr, navicut.py).
- * Whisper pads its own input to 30 seconds.
- */
-const PARAKEET_PAD_S = 0.25;
-
-/** With silence on both sides, for a model that hears short phrases better that way. */
-export function padded(pcm: Float32Array, seconds: number): Float32Array {
-  if (seconds <= 0) return pcm;
-  const pad = Math.round(RATE * seconds);
-  const out = new Float32Array(pcm.length + 2 * pad);
-  out.set(pcm, pad);
-  return out;
-}
+export { padded } from "./parakeet-langs";
 
 /** Phrases shorter than this are clicks and breaths. */
 const MIN_PHRASE_S = 0.3;
@@ -96,7 +82,7 @@ export async function createParakeetEngine(lang: string, callbacks: SpeechCallba
   let busy = false;
   const waiting = new Map<number, (r: AsrReply) => void>();
   const transcribe = (pcm: Float32Array, final: boolean): Promise<string> => {
-    if (kind === "parakeet") pcm = padded(pcm, PARAKEET_PAD_S);
+    pcm = modelInput(kind, pcm);
     if (fake) return fake(pcm, final);
     const run = queue.then(
       () =>

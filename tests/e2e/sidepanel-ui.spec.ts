@@ -1241,6 +1241,69 @@ test.describe("Parakeet recognizer", () => {
     await expect(panel.locator("#log li.navi .text").last()).toHaveText("Cohere doesn't recognize sv-SE, so Chrome's recognizer is hearing you.");
   });
 
+  test.describe("speech check", () => {
+    // A voice saying "stop" every 1.5 s, so Navi's speech detector finds a phrase in each recording.
+    test.use({ micFile: path.resolve("tests/fixtures/speech/stop-repeated.wav") });
+
+    test("“check my speech” opens it in Navi's window, started", async ({ panel, context }) => {
+      await run(panel, "check my speech");
+      await expect(panel.locator("#log li.navi .text").last()).toContainText("Opening the speech check.");
+      await expect.poll(() => context.pages().map((p) => p.url()).find((u) => u.includes("speech-check.html"))).toContain("speech-check.html?start=1");
+    });
+
+    test("the user repeats commands with Navi paused; each recognizer is scored on them; the suggestion is the quickest that hears best, and can be chosen and saved (models stubbed)", async ({ panel, context, extensionId }) => {
+      // Stand-ins: Parakeet misses two commands; Whisper hears all but takes 3 s each; Cohere hears all quickly.
+      await context.addInitScript(() => {
+        (globalThis as { __naviFakeRecognizer?: unknown }).__naviFakeRecognizer = (kind: string, said: string) =>
+          kind === "parakeet" && (said === "go back" || said === "pause") ? "" : `${said}.`;
+      });
+      await panel.evaluate(() => chrome.storage.local.set({ naviOff: false }));
+      const naviOff = () => panel.evaluate(async () => (await chrome.storage.local.get("naviOff")).naviOff);
+      const page = await context.newPage();
+      await page.goto(`chrome-extension://${extensionId}/speech-check.html?start=1&count=4&clipSeconds=2`);
+      await expect(page.locator("#prompt")).toHaveText("“stop”");
+      // Navi doesn't act on the commands while they're recorded.
+      await expect.poll(naviOff).toBe(true);
+      await expect(page.locator("#verdict")).toContainText("Cohere suits you best", { timeout: 60_000 });
+      // And it's back on afterwards.
+      await expect.poll(naviOff).toBe(false);
+      const row = (name: string) => page.locator("#scores tr").filter({ hasText: name });
+      await expect(row("Cohere")).toContainText("(suggested)");
+      await expect(row("Cohere")).toContainText("of 4");
+      await expect(row("Whisper")).toContainText("3.4 s");
+      await expect(page.locator("#verdict")).toContainText("Say “use Cohere”");
+      // The results pass the same accessibility checks as Navi's pages (contrast, names, table headers).
+      await page.locator("details summary").click();
+      await page.evaluate(readFileSync(path.resolve("node_modules/axe-core/axe.min.js"), "utf8"));
+      const problems = await page.evaluate(async () => {
+        const axe = (window as unknown as { axe: { run(c: unknown, o: unknown): Promise<{ violations: { id: string; nodes: { target: unknown[] }[] }[] }> } }).axe;
+        const r = await axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] } });
+        return r.violations.flatMap((v) => v.nodes.map((n) => `${v.id} at ${JSON.stringify(n.target)}`));
+      });
+      expect(problems).toEqual([]);
+      await page.getByRole("button", { name: "Use Cohere" }).click();
+      await expect(page.locator("#saved")).toHaveText("Navi now uses Cohere.");
+      expect(await page.evaluate(async () => ((await chrome.storage.local.get("settings")).settings as { recognizer: string }).recognizer)).toBe("cohere");
+      await expect(page.getByRole("button", { name: "Cohere is in use" })).toBeDisabled();
+      // The results file, with the recordings for the benchmark.
+      await page.getByLabel("Include my recordings").check();
+      const download = page.waitForEvent("download");
+      await page.getByRole("button", { name: "Save results" }).click();
+      const saved = JSON.parse(readFileSync(await (await download).path(), "utf8")) as {
+        kind: string;
+        suggested: string;
+        recognizers: { kind: string; clips: { said: string; heard: string | null }[] }[];
+        clips: { text: string; wav: string }[];
+      };
+      expect(saved.kind).toBe("navi-mic-recording");
+      expect(saved.suggested).toBe("cohere");
+      expect(saved.recognizers.map((r) => r.kind)).toEqual(["parakeet", "whisper", "cohere"]);
+      expect(saved.recognizers[0].clips.map((c) => c.said)).toEqual(["stop", "scroll down", "go back", "pause"]);
+      expect(saved.clips).toHaveLength(4);
+      expect(Buffer.from(saved.clips[0].wav, "base64").toString("ascii", 0, 4)).toBe("RIFF");
+    });
+  });
+
   test.describe("faint phrases", () => {
     // Two short words with little clear voice (40 ms of tone: 2 to 4 detector frames once Chrome has processed
     // the mic, about what a short word has through a Bluetooth headset),

@@ -43,6 +43,8 @@ export type Intent =
   /** What's on the screen, described for someone who can't see it. */
   | { type: "describeScreen" }
   | { type: "openSettings" }
+  /** Opens the speech check, which finds the recognizer that hears the user best. */
+  | { type: "speechCheck" }
   /** The spoken tour of Navi. */
   | { type: "tutorial" }
   /** Never fall asleep on its own (or do again). */
@@ -507,6 +509,7 @@ const RULES: Rule[] = [
   [/^(?:where am i|where are we|what page (?:is this|am i on)|what(?:'s| is) this page)$/, () => ({ type: "whereAmI" })],
   [/^(?:describe|explain) (?:the |this |my )?(?:screen|page|window)(?: (?:to|for) me)?$|^(?:tell me )?what(?:'s| is) on (?:the |my |this )?screen(?: right now)?$|^what (?:do|can) you see(?: on (?:the |my )?screen)?$|^what am i looking at$/, () => ({ type: "describeScreen" })],
   [/^(?:open|show|go to)(?: me)? (?:navi(?:'s)? |the |your )?(?:settings|options|preferences)$|^navi settings$/, () => ({ type: "openSettings" })],
+  [/^(?:(?:start|run|do|open|take)(?: the| a)? )?(?:speech|mic|microphone|voice) (?:check|test|calibration)$|^(?:check|test|calibrate) (?:my |the )?(?:speech|mic|microphone|voice|hearing)$|^(?:test|compare) (?:the )?(?:speech )?recogni[sz]ers$|^which (?:speech )?recogni[sz]er (?:is best|should i use|hears me best)$|^find the best (?:speech )?recogni[sz]er$/, () => ({ type: "speechCheck" })],
   [/^(?:(?:start|begin|run|play|take|do|give me|show me|open)(?: me)? )?(?:the |a )?(?:navi )?(?:tutorial|tour|walkthrough|walk through)(?: again)?$|^teach me(?: how to use (?:you|navi|this))?$|^how do i use (?:you|navi|this)$/, () => ({ type: "tutorial" })],
 
   // Search
@@ -696,7 +699,7 @@ const CANONICAL = [
   "go back", "go forward", "refresh", "new tab", "close tab", "next tab", "previous tab", "reopen closed tab",
   "show flags", "hide flags", "show numbers", "hide numbers", "show grid", "hide grid", "go to sleep", "help", "where am i",
   "read this page", "zoom in", "zoom out", "reset zoom", "pause", "play", "mute", "unmute",
-  "what tabs are open", "press enter", "escape", "describe the screen", "open settings", "start the tutorial",
+  "what tabs are open", "press enter", "escape", "describe the screen", "open settings", "start the tutorial", "check my speech",
 ];
 
 /** Phrases matched by how they sound when nothing matched by spelling ("clothes tab", "go bag", "paws"). */

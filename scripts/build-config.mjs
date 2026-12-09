@@ -20,6 +20,7 @@ const staticFiles = [
   ["src/offscreen/index.html", "offscreen.html"],
   ["src/tts-lab/index.html", "tts-lab.html"],
   ["src/asr-lab/index.html", "asr-lab.html"],
+  ["src/speech-check/index.html", "speech-check.html"],
   ["src/shared.css", "shared.css"],
   ["src/icons", "icons"],
 ];
@@ -91,6 +92,8 @@ export function labEsbuildOptions({ outdir, dev = false }) {
       "asr-lab": "src/asr-lab/main.ts",
       "lab/asr-worker": "src/asr-lab/worker.ts",
       "lab/qwen-files": "src/asr-lab/qwen-files.ts",
+      // The speech check: the user's own voice through each recognizer, to choose one.
+      "speech-check": "src/speech-check/main.ts",
       // Navi's on-device voice, which its background page imports when it first speaks, and Parakeet,
       // which it imports only if chosen as the recognizer.
       "voice/neural": "src/voice/neural.ts",
