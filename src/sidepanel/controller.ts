@@ -1,7 +1,7 @@
 // Runs a command in Navi's background worker: personal and built-in commands first (instant, no AI), then
 // the router, then the AI (GPT or Claude with a key; Gemini Nano on Navi Free).
 
-import { modelFor } from "../voice/parakeet-langs";
+import { RECOGNIZER_NAMES, modelFor } from "../voice/parakeet-langs";
 import { type AgentResult, NaviAgent } from "../lib/agent";
 import {
   activateTab,
@@ -1561,7 +1561,7 @@ export class Controller {
       }
       case "recognizer": {
         const now = this.getSettings().recognizer;
-        const name = (r: typeof now) => (r === "parakeet" ? "Parakeet" : r === "whisper" ? "Whisper" : "Chrome's recognizer");
+        const name = (r: typeof now) => (r === "chrome" ? "Chrome's recognizer" : RECOGNIZER_NAMES[r]);
         let text: string;
         // A chosen model may not be listening yet (downloading, loading, or waiting to try again): Chrome's
         // recognizer stands in, and saying so is the truth.

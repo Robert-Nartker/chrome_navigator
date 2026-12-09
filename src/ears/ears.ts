@@ -433,7 +433,7 @@ export class Ears {
     return kind === "chrome" ? "Model" : RECOGNIZER_NAMES[kind];
   }
 
-  /** A model recognizer (Parakeet or Whisper) is chosen, and it speaks the language. */
+  /** A model recognizer (Parakeet, Whisper or Cohere) is chosen, and it speaks the language. */
   private wantsParakeet(): boolean {
     const kind = this.settings.recognizer;
     return kind !== "chrome" && !!modelFor(kind, this.settings.lang);

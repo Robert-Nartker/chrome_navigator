@@ -1219,6 +1219,28 @@ test.describe("Parakeet recognizer", () => {
     await expect(panel.locator("#log li.navi .text").last()).toHaveText("Whisper is hearing you.");
   });
 
+  test("Cohere Transcribe as the recognizer, chosen by voice as speech recognition writes it: it hears, and the usage log says Cohere heard it (model stubbed)", async ({ panel }) => {
+    await ears(panel, { action: "fakeParakeet", phrases: ["Scroll down.", "Go to the top."] });
+    await panel.evaluate(() => chrome.storage.local.set({ settings: { stayAwake: true } }));
+    await run(panel, "use co here");
+    await expect(panel.locator("#log li.navi .text").last()).toContainText("Switching to Cohere.");
+    await panel.evaluate(() => (window as unknown as Hooks).navi.startListening());
+    await expect(panel.locator("#engine-label")).toContainText("Hears: Cohere (on-device, test model)");
+    const said = panel.locator("#log li.user .text");
+    await expect(said.filter({ hasText: /Scroll down\.|Go to the top/ })).toHaveText([/Scroll down\./, /Go to the top/], { timeout: 20_000 });
+    type Row = { heard?: string; recognizer?: string };
+    const rows = (await panel.evaluate(async () => ((await chrome.storage.local.get("metrics")).metrics ?? []) as Row[])).filter((r) => r.heard);
+    expect(rows.map((r) => r.recognizer)).toEqual(["cohere", "cohere"]);
+    await run(panel, "which recognizer are you using");
+    await expect(panel.locator("#log li.navi .text").last()).toHaveText("Cohere is hearing you.");
+  });
+
+  test("Cohere Transcribe in a language it doesn't speak: Chrome's recognizer hears, and Navi says so", async ({ panel }) => {
+    await panel.evaluate(() => chrome.storage.local.set({ settings: { recognizer: "cohere", lang: "sv-SE" } }));
+    await run(panel, "which recognizer are you using");
+    await expect(panel.locator("#log li.navi .text").last()).toHaveText("Cohere doesn't recognize sv-SE, so Chrome's recognizer is hearing you.");
+  });
+
   test.describe("faint phrases", () => {
     // Two short words with little clear voice (40 ms of tone: 2 to 4 detector frames once Chrome has processed
     // the mic, about what a short word has through a Bluetooth headset),

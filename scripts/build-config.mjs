@@ -38,6 +38,12 @@ const vendorFiles = [
   ),
   ["node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.mjs", "vendor/ort-1.24/ort-wasm-simd-threaded.mjs"],
   ["node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm", "vendor/ort-1.24/ort-wasm-simd-threaded.wasm"],
+  // Cohere Transcribe's runtime: ONNX Runtime 1.30's WebGPU build (graphics chip and processor), whose
+  // WebGPU runs the 8-bit layers 1.24's can't.
+  ...["mjs", "wasm"].map((ext) => [
+    `node_modules/onnxruntime-web-cohere/dist/ort-wasm-simd-threaded.asyncify.${ext}`,
+    `vendor/ort-1.30/ort-wasm-simd-threaded.asyncify.${ext}`,
+  ]),
   // Qwen3-ASR's browser engine (third_party/qwen-asr): the page loads it as a classic script, which
   // starts its threads from the same file.
   ["third_party/qwen-asr/qwen_asr.js", "vendor/qwen-asr/qwen_asr.js"],

@@ -1,5 +1,5 @@
-// A recognizer model on this computer as Navi's ears, instead of Chrome's: Parakeet (NVIDIA) or Whisper
-// (OpenAI), on the graphics chip when there is one. Silero VAD splits the mic into phrases; while one is
+// A recognizer model on this computer as Navi's ears, instead of Chrome's: Parakeet (NVIDIA), Whisper
+// (OpenAI) or Cohere Transcribe 2 Nano (Cohere), on the graphics chip when there is one. Silero VAD splits the mic into phrases; while one is
 // being said, the model re-transcribes it about once a second for the live caption, and transcribes it
 // once more when it ends. Built as its own ES module (voice/parakeet.js) that Navi's background page
 // imports only when one is chosen, so its libraries load nowhere else. The model runs in the recognizer
@@ -52,7 +52,7 @@ const TOO_SLOW = { ratio: 0.8, times: 3 };
 export interface ParakeetEngine extends SpeechEngine {
   /** Which model it is. */
   readonly kind: ModelRecognizer;
-  /** "Parakeet" or "Whisper". */
+  /** "Parakeet", "Whisper" or "Cohere". */
   readonly name: string;
   /** Roughly what it downloads once. */
   readonly downloadGb: number;
@@ -177,8 +177,9 @@ export async function createParakeetEngine(lang: string, callbacks: SpeechCallba
   const engine: ParakeetEngine = {
     kind,
     name,
-    // Whisper small: full precision on a graphics chip, 8-bit on the processor.
-    downloadGb: kind === "whisper" ? (gpu ? 1 : 0.3) : gpu ? 2.5 : 0.7,
+    // Whisper small: full precision on a graphics chip, 8-bit on the processor. Cohere: the same 8-bit
+    // (and 4-bit) files on both.
+    downloadGb: kind === "whisper" ? (gpu ? 1 : 0.3) : kind === "cohere" ? 0.5 : gpu ? 2.5 : 0.7,
     get label() {
       return `${name} (on-device${detail ? `, ${detail}` : ""})`;
     },
@@ -216,7 +217,15 @@ export async function createParakeetEngine(lang: string, callbacks: SpeechCallba
             waiting.clear();
           };
         });
-        w.postMessage({ type: "load", engine: kind, model, device: gpu ? "webgpu" : "wasm", vendor, threads: THREADS } satisfies AsrRequest);
+        w.postMessage({
+          type: "load",
+          engine: kind,
+          model,
+          device: gpu ? "webgpu" : "wasm",
+          vendor,
+          threads: THREADS,
+          lang: lang.toLowerCase().split("-")[0],
+        } satisfies AsrRequest);
         // The speech detector is small; if it fails, phrases are split by loudness instead.
         const detector = loadVad(vendor).then(
           (v) => (vad = v),

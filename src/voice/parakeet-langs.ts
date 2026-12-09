@@ -12,9 +12,20 @@ export function parakeetModelFor(lang: string): string | undefined {
 }
 
 /** The recognizers that run as a model on this computer (Chrome's own is the other choice). */
-export type ModelRecognizer = "parakeet" | "whisper";
+export type ModelRecognizer = "parakeet" | "whisper" | "cohere";
 
-export const RECOGNIZER_NAMES: Record<ModelRecognizer, string> = { parakeet: "Parakeet", whisper: "Whisper" };
+export const RECOGNIZER_NAMES: Record<ModelRecognizer, string> = { parakeet: "Parakeet", whisper: "Whisper", cohere: "Cohere" };
+
+/** Cohere Transcribe 2 Nano's languages. */
+const COHERE_LANGS = "ar de el en es fr it ja ko nl pl pt vi zh".split(" ");
+
+/**
+ * Cohere Transcribe 2 Nano (Cohere, December 2026; 450M parameters), as ONNX for the browser's graphics
+ * chip (asr-lab/cohere.ts), or undefined if it doesn't speak the language. One model for all 14.
+ */
+export function cohereModelFor(lang: string): string | undefined {
+  return COHERE_LANGS.includes(lang.toLowerCase().split("-")[0]) ? "danyalmalik/Cohere-Transcribe-2-Nano-ONNX-WebGPU" : undefined;
+}
 
 /**
  * OpenAI's Whisper small (via Transformers.js): English-only for English (more accurate at it), the
@@ -27,7 +38,7 @@ export function whisperModelFor(lang: string): string {
 
 /** The model a recognizer uses for a language, or undefined if it doesn't speak it. */
 export function modelFor(kind: ModelRecognizer, lang: string): string | undefined {
-  return kind === "parakeet" ? parakeetModelFor(lang) : whisperModelFor(lang);
+  return kind === "parakeet" ? parakeetModelFor(lang) : kind === "cohere" ? cohereModelFor(lang) : whisperModelFor(lang);
 }
 
 /** What Whisper writes for noise or silence, from the videos it learned on: never something said to Navi. */

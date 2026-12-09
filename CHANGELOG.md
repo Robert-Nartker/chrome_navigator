@@ -2,6 +2,10 @@
 
 What changed in Navi, newest first. Planned work is in [ROADMAP.md](ROADMAP.md); when a roadmap item ships, it moves here.
 
+## 2026-12-09
+
+- **Cohere Transcribe 2 Nano as a recognizer.** Cohere's open speech model (December 2026, 450M parameters, Apache 2.0) is a fourth choice next to Chrome's recognizer, Parakeet and Whisper: say "use Cohere" (also as it's often heard: "co here", "coherent"), or pick it in Settings. It runs on the computer like the others: on the graphics chip with ONNX Runtime 1.30's WebGPU (1.24's, which Parakeet uses, can't run its 8-bit layers there), else on the processor. One 0.5 GB download (the smallest of the three models) covers its 14 languages (English, 8 European, Arabic, Chinese, Japanese, Korean, Vietnamese), and it's told the language rather than guessing it. It writes "clean" transcripts, without "uh" and "um". The files are a community export for the browser (danyalmalik/Cohere-Transcribe-2-Nano-ONNX-WebGPU), pinned to one revision; in Chromium, on the processor and on a software graphics chip, its transcripts of Cohere's own test clips matched Cohere's reference word for word. Also in the recognizer tester.
+
 ## 2026-12-07
 
 - **A request with a second instruction goes to the AI whole.** "Look up giant pandas and tell me what they eat" ran the built-in search and searched Wikipedia for the whole sentence; "scroll down and click the first link" scrolled and dropped the click; "search YouTube for lofi and play the first one" searched for "lofi and play the first one". When a command goes on with "and" or "then" and another instruction (tell, open, click, play, add…), the built-in command now steps aside and the request goes to the AI, which does both. "And" inside what you say stays ("search for rock and roll", "type I'll call and tell her"), and so does a verb at the end of a name: "click save and close", "search for law and order" (the second instruction needs its object: "and click the first link", "and tell me"). Found testing on real Wikipedia; the router sent all 8 such phrases to the AI (24 of 24 runs), and the Wikipedia request now answers "bamboo" (3 of 3).

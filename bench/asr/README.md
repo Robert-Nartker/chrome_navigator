@@ -14,6 +14,7 @@ Everything runs offline on the processor with [sherpa-onnx](https://github.com/k
 | `humanset.py` | 520 recordings of real people saying single words ("stop", "up", "down", "go", …) from Google Speech Commands (CC BY 4.0) |
 | `degrade.py` | What a headset does to the audio: Bluetooth wideband (mSBC), narrowband (CVSD, 8 kHz, what Windows often uses with AirPods), narrowband with room noise, a soft voice |
 | `transcribe.py` | Runs Parakeet TDT 0.6B v2 (what Navi uses), Whisper tiny/base/small, or Moonshine on a folder of clips; optional hotword biasing |
+| `transcribe-cohere.mjs` | Runs Cohere Transcribe 2 Nano the way Navi does on the processor (ONNX Runtime Web, the same files, features, prompt and decoding), in `transcribe.py`'s output format |
 | `vadsim.py` | Navi's speech detector (Silero VAD + `src/voice/phrases.ts`): does a command become a phrase at all? |
 | `kws.py` | A 3.3M-parameter keyword spotter, for comparison |
 | `navicut.py` | Cuts clips the way Navi's speech detector hands them to a model (lead-in and tail included). Give clips room around the speech first (a second of silence each side), then degrade, then cut |

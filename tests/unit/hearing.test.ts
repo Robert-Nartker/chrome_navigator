@@ -244,6 +244,24 @@ describe("a Bluetooth headset's mic is noticed (it records at phone-call quality
   });
 });
 
+describe("Cohere Transcribe as a recognizer", async () => {
+  const { modelFor } = await import("../../src/voice/parakeet-langs");
+  it("is chosen by voice, also as speech recognition writes its name", () => {
+    for (const said of ["use cohere", "switch to cohere", "use co here", "use co-here", "try cohear", "use coherent", "use the cohere recognizer", "turn on cohere transcribe"]) {
+      expect(parseCommand(said), said).toEqual({ type: "recognizer", to: "cohere" });
+    }
+  });
+  it("isn't chosen by everyday phrases with its sound in them", () => {
+    for (const said of ["come here", "go here", "use this here", "is it coherent"]) expect(parseCommand(said)?.type, said).not.toBe("recognizer");
+  });
+  it("uses one model for its 14 languages, and none for others", () => {
+    for (const lang of ["en-US", "en-GB", "de-DE", "ja-JP", "zh-CN", "ar-EG", "vi-VN", "pt-BR"]) {
+      expect(modelFor("cohere", lang), lang).toBe("danyalmalik/Cohere-Transcribe-2-Nano-ONNX-WebGPU");
+    }
+    for (const lang of ["sv-SE", "hi-IN", "ru-RU"]) expect(modelFor("cohere", lang), lang).toBeUndefined();
+  });
+});
+
 describe("Whisper as a recognizer", async () => {
   const { cleanTranscript, modelFor } = await import("../../src/voice/parakeet-langs");
   it("is chosen by voice", () => {

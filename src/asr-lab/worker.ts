@@ -1,12 +1,14 @@
 // Runs one speech recognition model off the page's thread, for the recognizer tester (asr-lab.html) and
-// Navi's Parakeet listener: Whisper through transformers.js, Parakeet through parakeet.js. One worker per
-// model, so switching models never mixes runtimes, and closing a model frees its memory.
+// Navi's model listener: Whisper through transformers.js, Parakeet through parakeet.js, Cohere Transcribe
+// on ONNX Runtime directly (cohere.ts). One worker per model, so switching models never mixes runtimes,
+// and closing a model frees its memory.
 
-export type AsrEngine = "whisper" | "parakeet";
+export type AsrEngine = "whisper" | "parakeet" | "cohere";
 
 export type AsrRequest =
   /** `threads`: processor threads for the model (default: ONNX Runtime's own choice). */
-  | { type: "load"; engine: AsrEngine; model: string; device: "webgpu" | "wasm"; vendor: string; threads?: number }
+  /** `lang`: the language spoken, for a model told it rather than detecting it (Cohere). */
+  | { type: "load"; engine: AsrEngine; model: string; device: "webgpu" | "wasm"; vendor: string; threads?: number; lang?: string }
   | { type: "transcribe"; id: number; pcm: Float32Array };
 
 export type AsrReply =
@@ -92,6 +94,14 @@ async function loadParakeet(model: string, device: "webgpu" | "wasm", vendor: st
   throw lastError;
 }
 
+async function loadCohereModel(model: string, device: "webgpu" | "wasm", vendor: string, threads?: number, lang?: string): Promise<string> {
+  const { loadCohere } = await import("./cohere");
+  const update = progress();
+  const m = await loadCohere(model, { device, vendor, threads, lang, mode: "clean", onProgress: update });
+  transcribe = (pcm) => m.transcribe(pcm);
+  return m.detail;
+}
+
 self.onmessage = async ({ data }: MessageEvent<AsrRequest>) => {
   if (data.type === "load") {
     const start = performance.now();
@@ -99,7 +109,9 @@ self.onmessage = async ({ data }: MessageEvent<AsrRequest>) => {
       const detail =
         data.engine === "whisper"
           ? await loadWhisper(data.model, data.device, data.vendor)
-          : await loadParakeet(data.model, data.device, data.vendor, data.threads);
+          : data.engine === "cohere"
+            ? await loadCohereModel(data.model, data.device, data.vendor, data.threads, data.lang)
+            : await loadParakeet(data.model, data.device, data.vendor, data.threads);
       post({ type: "ready", ms: performance.now() - start, detail });
     } catch (err) {
       post({ type: "error", message: err instanceof Error ? err.message : String(err) });

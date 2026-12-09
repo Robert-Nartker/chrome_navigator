@@ -137,6 +137,7 @@ const SAID = [
     "start off when Chrome opens",
     "use Parakeet",
     "use Whisper",
+    "use Cohere",
     "use Chrome's recognizer",
     "which recognizer are you using",
     "change the shortcut",
