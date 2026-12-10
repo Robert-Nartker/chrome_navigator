@@ -254,6 +254,7 @@ Real usage is logged too: **Settings → Usage log** shows the running AI cost. 
 - [docs/accessibility.md](docs/accessibility.md): who Navi is for, what each group needs, and the gaps.
 - [docs/test-checklist.md](docs/test-checklist.md): what to try in real Chrome after a round of changes, and what to send back.
 - [docs/demo-script.md](docs/demo-script.md): a 3–4 minute demo, with a fallback for every step, and how to freeze the version beforehand.
+- [docs/research/cohere-transcribe-community.md](docs/research/cohere-transcribe-community.md): what users and developers report about Cohere Transcribe 2 Nano (accuracy, speed, known problems, faster browser builds).
 - [docs/research/asr-benchmark.md](docs/research/asr-benchmark.md): the speech benchmark (scripts in [bench/asr](bench/asr)): what each recognizer and Navi's parser get right through a good mic and a Bluetooth headset, and what came of it.
 - [docs/research/](docs/research/): the research behind Navi's choices: speech recognition, wake words and voice ID, the AI stack, and the cost of computer-use models ([interactive chart](docs/research/computer-use-cost.html)).
 
