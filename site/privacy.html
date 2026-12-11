@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy policy · Navi</title>
+<meta name="description" content="What Navi, the voice browser extension, does with what it hears and sees.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+  :root { --bg: #fbfbfd; --text: #16162a; --muted: #55566b; --rule: #dcdce6; --accent: #6d28d9; color-scheme: light dark; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #0f0e17; --text: #ececf4; --muted: #a3a3b8; --rule: #2a2a3a; --accent: #a78bfa; } }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 40px 20px 80px; }
+  a { color: var(--accent); }
+  h1 { font-size: 32px; line-height: 1.2; margin: 0 0 6px; }
+  h2 { font-size: 20px; margin: 32px 0 8px; }
+  .meta { color: var(--muted); margin: 0 0 24px; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0 16px; font-size: 15px; }
+  th, td { text-align: left; padding: 8px 8px 8px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  .back { display: inline-block; margin-bottom: 24px; }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="/">← Navi</a>
+  <h1>Privacy policy</h1>
+  <p class="meta">Navi: Voice Browser Agent, a Chrome extension. Effective December 11, 2026.</p>
+
+  <p>Navi lets you browse Chrome by voice. This page says exactly what it does with what it hears and sees. In short: <b>your voice never leaves your computer, Navi has no servers and no accounts, and the developer receives nothing.</b> The only data that leaves your computer goes to the AI provider you choose, with your own key, when a request needs the AI.</p>
+
+  <h2>Your voice</h2>
+  <p>Speech is turned into text on your computer, by Chrome's on-device recognizer or by an open model Navi runs in your browser (Parakeet, Whisper or Cohere Transcribe). Navi never uses Chrome's cloud speech service. Audio is not recorded, stored or sent anywhere. While Navi is asleep, what it hears is only checked for “wake up”; while it's off, the microphone is closed.</p>
+
+  <h2>What stays on your computer</h2>
+  <ul>
+    <li>Your settings, your API key and your own voice commands, in Chrome's storage for the extension.</li>
+    <li>A short usage log of recent spoken commands (what was heard, what ran, how long it took), kept so you can see and fix misheard commands. It never leaves your computer unless you export it yourself, and you can clear it in Settings.</li>
+    <li>Speech and voice models, downloaded once from Hugging Face and kept in the browser's storage. Downloading sends Hugging Face an ordinary web request; nothing about you or your browsing is sent with it.</li>
+  </ul>
+
+  <h2>What goes to the AI, and when</h2>
+  <p>Everyday commands (“scroll down”, “click 12”, “next tab”) run on your computer without any AI. Navi Free uses Gemini Nano, the AI built into Chrome, which also runs on your computer.</p>
+  <p>With Navi Pro, requests that need the AI are sent to the provider you chose, OpenAI or Anthropic, using your own API key, under the provider's zero-data-retention terms where your account has them. What's sent:</p>
+  <table>
+    <tr><th>Sent</th><th>When</th></tr>
+    <tr><td>The text of your request</td><td>Every AI request</td></tr>
+    <tr><td>Your open tabs' titles and addresses, and your last few commands</td><td>Every AI request, so it understands “that tab” or “do it again”</td></tr>
+    <tr><td>The names of the page's buttons, links and fields</td><td>When the request acts on the page</td></tr>
+    <tr><td>The page's text</td><td>Only when the request needs it (“summarize this”, a question about the page)</td></tr>
+    <tr><td>A screenshot of the visible page</td><td>Only when names aren't enough (“the red one”, a map), or when you ask Navi to describe the screen</td></tr>
+  </table>
+  <p>Password fields are never included. Sites you list in Settings are never sent to the AI at all. Reading a page aloud never involves the AI. Page content is treated as untrusted data, and the AI is told never to follow instructions found in it.</p>
+
+  <h2>What Navi doesn't do</h2>
+  <ul>
+    <li>No analytics, tracking, advertising or telemetry.</li>
+    <li>No accounts, and no servers of its own: the developer receives none of your data.</li>
+    <li>Your data is not sold or transferred to anyone, and not used for anything but Navi's features.</li>
+    <li>No code is downloaded and run: everything Navi runs is in the extension package. Models are data.</li>
+  </ul>
+
+  <h2>Permissions</h2>
+  <p>Navi asks for access to all sites because you can ask it to act on any page you visit. It reads a page only to carry out what you asked (or to show number flags on it), on the page you're on.</p>
+
+  <h2>Changes and contact</h2>
+  <p>Changes to this policy are listed in the project's <a href="https://github.com/Robert-Nartker/chrome_navigator/blob/main/CHANGELOG.md">changelog</a>. Questions: open an issue on <a href="https://github.com/Robert-Nartker/chrome_navigator/issues">GitHub</a>.</p>
+</main>
+</body>
+</html>
