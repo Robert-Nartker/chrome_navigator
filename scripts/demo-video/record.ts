@@ -21,7 +21,13 @@ const W = 1920;
 const H = 1080;
 
 type Step = { card?: string; say?: string; cutAfter?: number; clickLink?: string };
-type Script = { steps: Step[] };
+/** `start`: the page the recording opens on (Wikipedia's main page unless said). */
+type Script = { start?: string; steps: Step[] };
+/** Which script (scripts/demo-video/script.json unless DEMO_SCRIPT says). */
+const SCRIPT = process.env.DEMO_SCRIPT ?? "scripts/demo-video/script.json";
+/** A rehearsal: each line's length is estimated instead of made with the user's voice (no OpenAI needed for it). */
+const DRY = !!process.env.DEMO_DRY;
+const estimate = (text: string) => 0.6 + text.split(" ").length * 0.32;
 type Event = { kind: string; t: number; key?: string; text?: string; duration?: number };
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -111,8 +117,10 @@ async function extensionPage(context: BrowserContext, id: string, file: string):
 }
 
 async function main() {
-  const script = JSON.parse(await readFile("scripts/demo-video/script.json", "utf8")) as Script;
-  const durations = JSON.parse(await readFile(path.join(OUT, "speech/durations.json"), "utf8")) as Record<string, number>;
+  const script = JSON.parse(await readFile(SCRIPT, "utf8")) as Script;
+  const durations: Record<string, number> = DRY
+    ? Object.fromEntries(script.steps.flatMap((s, i) => (s.say ? [[`s${i}`, estimate(s.say)]] : [])))
+    : (JSON.parse(await readFile(path.join(OUT, "speech/durations.json"), "utf8")) as Record<string, number>);
   await mkdir(OUT, { recursive: true });
 
   const context = await chromium.launchPersistentContext(await mkdtemp(path.join(tmpdir(), "navi-demo-")), {
@@ -154,7 +162,7 @@ async function main() {
   );
   // The page Chrome opens with, then Navi's side panel: opened by a real click, which Chrome requires.
   const site = await context.newPage();
-  await site.goto("https://en.wikipedia.org/wiki/Main_Page");
+  await site.goto(script.start ?? "https://en.wikipedia.org/wiki/Main_Page");
   await setup.evaluate(() => {
     const b = document.createElement("button");
     b.id = "demo-open-panel";
@@ -284,9 +292,12 @@ async function main() {
         }, step.clickLink);
         if (!n) throw new Error(`No flag on the "${step.clickLink}" link`);
         text = step.say.replace("{n}", n);
-        const made = spawnSync("python3", ["scripts/demo-video/narrate.py", "say", "scripts/demo-video/script.json", "-", path.join(OUT, "speech"), key, text], { encoding: "utf8" });
-        if (made.status !== 0) throw new Error(made.stderr);
-        durations[key] = Number(made.stdout.trim().split("\n").at(-1));
+        if (DRY) durations[key] = estimate(text);
+        else {
+          const made = spawnSync("python3", ["scripts/demo-video/narrate.py", "say", SCRIPT, "-", path.join(OUT, "speech"), key, text], { encoding: "utf8" });
+          if (made.status !== 0) throw new Error(made.stderr);
+          durations[key] = Number(made.stdout.trim().split("\n").at(-1));
+        }
       }
       const before = await noteReplies();
       events.push({ kind: "say", key, text, t: at(), duration: durations[key] } as Event);

@@ -1,0 +1,74 @@
+{
+  "naviVoice": 3,
+  "userVoice": {
+    "model": "gpt-4o-mini-tts",
+    "voice": "ash",
+    "instructions": "A relaxed young man giving his computer a quick voice command: natural, casual and clear, at a brisk everyday pace. Not an announcer, not excited.",
+    "speed": 1.15
+  },
+  "start": "https://animals.sandiegozoo.org/",
+  "title": {
+    "heading": "Navi",
+    "sub": "Chrome, by voice"
+  },
+  "steps": [
+    {
+      "card": "Just talk. Everyday commands run instantly, on your computer."
+    },
+    {
+      "say": "search for red pandas"
+    },
+    {
+      "say": "show numbers"
+    },
+    {
+      "say": "click {n}",
+      "clickLink": "red panda"
+    },
+    {
+      "card": "Questions and tasks go to the AI"
+    },
+    {
+      "say": "what do red pandas eat?"
+    },
+    {
+      "card": "Made for people who can't see the screen"
+    },
+    {
+      "say": "open NASA's image of the day"
+    },
+    {
+      "say": "open the first picture"
+    },
+    {
+      "say": "describe the screen",
+      "cutAfter": 9
+    },
+    {
+      "card": "It asks before it buys or sends anything"
+    },
+    {
+      "say": "go to allbirds dot com"
+    },
+    {
+      "say": "click decline"
+    },
+    {
+      "say": "add the cheapest men's sneakers in size 10 to my cart"
+    },
+    {
+      "say": "check out"
+    },
+    {
+      "say": "not yet"
+    }
+  ],
+  "end": {
+    "heading": "Navi",
+    "lines": [
+      "Speech recognition on your computer",
+      "Built for people who can't use a mouse or see the screen",
+      "github.com/Robert-Nartker/chrome_navigator"
+    ]
+  }
+}
