@@ -4,6 +4,7 @@ Everything for the table, in the order you'll need it.
 
 | File | What it is |
 |---|---|
+| [briefing.pdf](briefing.pdf) | **Read this first.** Your briefing for the day: today's to-dos, the pitch and numbers, the visitor flows, how Navi works, the hard tech in plain words, the results and their limits, judge questions, a glossary (source: `briefing.html`) |
 | [demo-plan.md](demo-plan.md) | The plan: kiosk setup, visitor flows (10 s, 1 min, 3–5 min), table layout, night-before checklist, fallbacks |
 | [print/presenter-card.pdf](print/presenter-card.pdf) | One page for you at the table: setup, the reset between visitors, numbers to quote, fallbacks, short answers |
 | [print/try-card.pdf](print/try-card.pdf) | 5×7 card for visitors: commands to type |
