@@ -14,6 +14,10 @@ node scripts/bench.mjs --suite agent --agents gpt-6.1-sol@low \
 - `--fresh-thread` starts each task with "new conversation", which is what the presenter types between visitors (see below).
 - The tasks and their pass/fail checks are in `bench/gala-tasks.json`.
 
+## Results, 2026-12-11 (the gala build candidate, 3 runs each)
+
+**45 of 45 runs passed** on the latest branch (with the December 7 fixes, Cohere and the speech check), with the real AI after the account's credit was topped up. Median 6.4 s per command, 4 steps; 15 cents in all. Same tasks and checks as below.
+
 ## Results, 2026-12-07 (latest build, 3 runs each)
 
 **45 of 45 runs passed.** 15 cents in all.
