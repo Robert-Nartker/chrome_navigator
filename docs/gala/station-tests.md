@@ -48,6 +48,10 @@ On the first run, the same reply command typed by a "second visitor" got: *"That
 
 **Fix for the gala, no code change:** type `new conversation` before each new visitor (it starts a fresh thread). The playground home says so too. With that, 45 of 45 passed.
 
+## Real sites, 2026-12-11 (the gala build candidate)
+
+Live Wikipedia and Hacker News, one run each, with the real AI: everyday tasks 10/10, harder ones 10/10, built-in commands 10/10, page structure 11/11 (41 of 41). One everyday run first failed on "click talk": Navi clicked Talk correctly, but the benchmark checked the address 0.7 s later while Wikipedia's Talk page was still loading through the test machine's proxy. The benchmark now gives a page check up to 5 s to come true; "click talk" then passed 3 of 3, and the set 10 of 10.
+
 ## Real sites, 2026-12-07 (latest build)
 
 The machine running these tests could reach Wikipedia, Hacker News and PyPI, so Navi was also run on the real thing (`--proxy`; task files in `bench/`):

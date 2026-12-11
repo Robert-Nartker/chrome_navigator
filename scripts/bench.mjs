@@ -376,7 +376,13 @@ async function runAgentTask(task) {
   const reply = await panel.evaluate(() => window.navi.lastReply());
   let success = false;
   try {
-    if (task.check.page) success = await site.evaluate((expr) => Boolean(eval(expr)), task.check.page);
+    // A click that opens another page may still be loading 0.7 s later (real sites, through a proxy):
+    // the check gets up to 5 s to come true, so slow loading isn't scored as Navi's failure.
+    if (task.check.page) {
+      success = await site
+        .waitForFunction((expr) => Boolean(eval(expr)), task.check.page, { timeout: 5_000 })
+        .then(() => true, () => site.evaluate((expr) => Boolean(eval(expr)), task.check.page).catch(() => false));
+    }
     if (task.check.reply) success = new RegExp(task.check.reply, "i").test(reply);
   } catch {
     success = false;
