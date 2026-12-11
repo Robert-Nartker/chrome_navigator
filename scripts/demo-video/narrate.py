@@ -26,7 +26,7 @@ SAY = {
     "navi": "nah vee", "navi's": "nah vees", "ai": "A I", "github": "git hub", "lofi": "low fee", "url": "U R L",
     "deskly": "desk lee", "flexdesk": "flex desk", "$379": "three seventy nine dollars", "379": "three seventy nine",
     "400": "four hundred", "7": "seven", "flag's": "flags",
-    "nasa": "nasa", "nasa's": "nasas", "chen": "chin", "spacesuit's": "space suits", "spacesuit": "space suit",
+    "nasa": "nasa", "nasa's": "nasas", "chen": "chin", "spacesuit's": "space suits", "spacesuit": "space suit", "armstrong": "arm strong",
     "chrome's": "chromes", "wikipedia": "wicky pee dee uh", "bitly": "bit lee", "qr": "cue are", "ublock": "you block",
 }
 lexicon = set()
