@@ -243,7 +243,7 @@ section { padding: 130px 0 0; }
 .play-ico svg { margin-left: 3px; }
 .play small { display: block; font: 400 13px/1.3 var(--mono); color: rgba(255, 255, 255, 0.65); margin-top: 4px; }
 .video-wrap.playing .play { opacity: 0; pointer-events: none; }
-.chapters { list-style: none; padding: 0; margin: 16px 0 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.chapters { list-style: none; padding: 0; margin: 16px 0 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
 .chapters button {
   position: relative; overflow: hidden; width: 100%; height: 100%; text-align: left; cursor: pointer;
   display: grid; gap: 3px; padding: 16px 18px 19px; border-radius: 16px;
@@ -628,3 +628,4 @@ details pre code { background: none; padding: 0; }
   .hero { padding: 108px 0 70px; }
   .hero-grid { gap: 44px; }
 }
+@media (max-width: 760px) { .chapters { grid-template-columns: repeat(2, 1fr); } }

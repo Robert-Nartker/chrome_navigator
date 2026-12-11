@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the gala's silent loop video, site/media/gala-loop.mp4:
-#   hook card → the demo (site/media/navi-demo.mp4, 0:03–1:15, its own captions) → results → privacy → end card (QR).
+#   hook card → the demo (site/media/navi-demo.mp4, 0:03–1:23, its own captions) → results → privacy → end card (QR).
 # The cards are docs/gala/loop/cards.html, rendered at 1920x1080 with Playwright. Needs ffmpeg.
 set -euo pipefail
 ROOT=$(git rev-parse --show-toplevel)
@@ -11,8 +11,8 @@ trap 'rm -rf "$WORK"' EXIT
 node docs/gala/loop/render-cards.mjs "$WORK"
 
 FADE=0.5
-# Durations in seconds. The demo segment is 72 s.
-HOOK=5; RESULTS=9; PRIVACY=7; END=8; DEMO_FROM=3; DEMO_TO=75
+# Durations in seconds. The demo segment is 80 s (San Diego Zoo, NASA, Allbirds, the playground inbox).
+HOOK=5; RESULTS=9; PRIVACY=7; END=8; DEMO_FROM=3; DEMO_TO=83
 DEMO=$((DEMO_TO - DEMO_FROM))
 
 ffmpeg -v error -y \

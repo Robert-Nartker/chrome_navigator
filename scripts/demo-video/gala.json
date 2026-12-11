@@ -58,7 +58,7 @@
     },
     {
       "card": "It asks before anything you can't undo",
-      "goto": "/play/mail.html"
+      "goto": "https://chrome-navigator.vercel.app/play/mail"
     },
     {
       "say": "reply to Sarah saying I'll be there at 7"
@@ -70,10 +70,9 @@
   "end": {
     "heading": "Navi",
     "lines": [
-      "Speech recognition on your computer",
-      "Built for people who can't use a mouse or see the screen",
-      "github.com/Robert-Nartker/chrome_navigator"
+      "Talk to Chrome. It does the rest.",
+      "Speech recognized on your computer \u00b7 asks before anything you can't undo",
+      "chrome-navigator.vercel.app"
     ]
-  },
-  "serve": "site"
+  }
 }

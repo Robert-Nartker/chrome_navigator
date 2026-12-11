@@ -242,3 +242,7 @@ run(["-i", f"{out}/title.mp4", "-i", f"{out}/main.mp4", "-i", f"{out}/end.mp4", 
      "-map", "[v]", "-map", "3:a", "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-c:a", "aac", "-b:a", "192k",
      "-shortest", "-movflags", "+faststart", f"{out}/navi-demo.mp4"])
 print(f"navi-demo.mp4: {total:.1f} s; {len(ai_waits)} AI waits and {len(dead)} pauses sped up")
+# Where each card lands in the finished video (for the website's chapter buttons).
+for e in events:
+    if e["kind"] == "card":
+        print(f"card at {title_len - FADE + out_time(e['t']):.1f} s: {e['text']}")
