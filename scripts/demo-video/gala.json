@@ -26,7 +26,7 @@
       "clickLink": "red panda"
     },
     {
-      "card": "Questions and tasks go to the AI"
+      "card": "Questions go to the AI"
     },
     {
       "say": "what do red pandas eat?"
@@ -45,7 +45,7 @@
       "cutAfter": 9
     },
     {
-      "card": "It asks before it buys or sends anything"
+      "card": "Whole tasks, in one sentence"
     },
     {
       "say": "go to allbirds dot com"
@@ -57,10 +57,14 @@
       "say": "add the cheapest men's sneakers in size 10 to my cart"
     },
     {
-      "say": "check out"
+      "card": "It asks before anything you can't undo",
+      "goto": "/play/mail.html"
     },
     {
-      "say": "not yet"
+      "say": "reply to Sarah saying I'll be there at 7"
+    },
+    {
+      "say": "yes"
     }
   ],
   "end": {
@@ -70,5 +74,6 @@
       "Built for people who can't use a mouse or see the screen",
       "github.com/Robert-Nartker/chrome_navigator"
     ]
-  }
+  },
+  "serve": "site"
 }

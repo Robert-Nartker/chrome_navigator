@@ -26,6 +26,7 @@ SAY = {
     "navi": "nah vee", "navi's": "nah vees", "ai": "A I", "github": "git hub", "lofi": "low fee", "url": "U R L",
     "deskly": "desk lee", "flexdesk": "flex desk", "$379": "three seventy nine dollars", "379": "three seventy nine",
     "400": "four hundred", "7": "seven", "flag's": "flags",
+    "nasa": "nasa", "nasa's": "nasas", "chen": "chin", "spacesuit's": "space suits", "spacesuit": "space suit",
     "chrome's": "chromes", "wikipedia": "wicky pee dee uh", "bitly": "bit lee", "qr": "cue are", "ublock": "you block",
 }
 lexicon = set()
@@ -75,6 +76,11 @@ LETTERS = {c: n for c, n in zip("abcdefghijklmnopqrstuvwxyz", "ay bee see dee ee
 LETTERS["w"] = "double you"
 
 def spoken(text):
+    # Curly quotes stuck to a word make Kokoro's frontend skip it (“I’ll, seven”): plain apostrophes, no quotes.
+    text = text.replace("\u2019", "'").replace("\u2018", "'")
+    text = re.sub(r"[\u201c\u201d\"]", "", text)
+    # A dash between words is a pause; stuck to them, Kokoro skips both words ("shoots—about").
+    text = re.sub(r"\s*[\u2014\u2013]\s*", ", ", text)
     text = re.sub(r"(?<=\w)-(?=\w)", " ", text)  # "QR-code", "third-party": the words, said
     # Kokoro's sherpa-onnx frontend skips words stuck to brackets, and "·": both are pauses when said.
     text = spell_numbers(re.sub(r"\s*[·()]\s*", ", ", text)).replace(", ,", ",")

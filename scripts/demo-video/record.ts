@@ -9,6 +9,8 @@
 //   DEMO_OUT=/path xvfb-run -a -s "-screen 0 1920x1080x24" npx tsx scripts/demo-video/record.ts
 import { chromium, type BrowserContext, type Page } from "@playwright/test";
 import { spawn, spawnSync } from "node:child_process";
+import { createServer } from "node:http";
+import { readFileSync, existsSync, statSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -20,9 +22,11 @@ const DIST = path.resolve("dist");
 const W = 1920;
 const H = 1080;
 
-type Step = { card?: string; say?: string; cutAfter?: number; clickLink?: string };
-/** `start`: the page the recording opens on (Wikipedia's main page unless said). */
-type Script = { start?: string; steps: Step[] };
+/** `goto`: a page to open while a card shows (between scenes, not said), "/…" meaning the served folder. */
+type Step = { card?: string; say?: string; cutAfter?: number; clickLink?: string; goto?: string };
+/** `start`: the page the recording opens on (Wikipedia's main page unless said). `serve`: a folder served at SERVED (the playground). */
+type Script = { start?: string; serve?: string; steps: Step[] };
+const SERVED = "http://127.0.0.1:8765";
 /** Which script (scripts/demo-video/script.json unless DEMO_SCRIPT says). */
 const SCRIPT = process.env.DEMO_SCRIPT ?? "scripts/demo-video/script.json";
 /** A rehearsal: each line's length is estimated instead of made with the user's voice (no OpenAI needed for it). */
@@ -162,6 +166,17 @@ async function main() {
   );
   // The page Chrome opens with, then Navi's side panel: opened by a real click, which Chrome requires.
   const site = await context.newPage();
+  if (script.serve) {
+    const root = path.resolve(script.serve);
+    const types: Record<string, string> = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".png": "image/png", ".mp4": "video/mp4", ".json": "application/json" };
+    createServer((req, res) => {
+      let file = path.join(root, decodeURIComponent(new URL(req.url ?? "/", SERVED).pathname));
+      if (!file.startsWith(root)) return void res.writeHead(403).end();
+      if (existsSync(file) && statSync(file).isDirectory()) file = path.join(file, "index.html");
+      if (!existsSync(file)) return void res.writeHead(404).end();
+      res.writeHead(200, { "content-type": types[path.extname(file)] ?? "application/octet-stream" }).end(readFileSync(file));
+    }).listen(8765, "127.0.0.1");
+  }
   await site.goto(script.start ?? "https://en.wikipedia.org/wiki/Main_Page");
   await setup.evaluate(() => {
     const b = document.createElement("button");
@@ -202,7 +217,7 @@ async function main() {
 
   // The screen, from here on.
   const video = path.join(OUT, "screen.mp4");
-  const ffmpeg = spawn("ffmpeg", ["-loglevel", "error", "-y", "-f", "x11grab", "-framerate", "30", "-video_size", `${W}x${H}`, "-i", process.env.DISPLAY ?? ":99", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "18", "-pix_fmt", "yuv420p", video]);
+  const ffmpeg = spawn("ffmpeg", ["-loglevel", "error", "-y", "-f", "x11grab", "-draw_mouse", "0", "-framerate", "30", "-video_size", `${W}x${H}`, "-i", process.env.DISPLAY ?? ":99", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "18", "-pix_fmt", "yuv420p", video]);
   const t0 = Date.now() + 300;
   await sleep(1200);
   const events: Event[] = [];
@@ -274,6 +289,13 @@ async function main() {
   for (const [i, step] of script.steps.entries()) {
     if (step.card) {
       events.push({ kind: "card", text: step.card, t: at() });
+      if (step.goto) {
+        // The tab in front: the last one opened that's a web page.
+        const tabs = context.pages().filter((p) => p.url().startsWith("http"));
+        const front = tabs.at(-1) ?? site;
+        await front.goto(step.goto.startsWith("/") ? SERVED + step.goto : step.goto);
+        await front.bringToFront();
+      }
       await watch(2300);
     }
     if (step.say) {
