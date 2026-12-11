@@ -77,6 +77,18 @@ for i, s in enumerate(says):
 CARD_S = 3.2
 DEAD_SPEED = 5
 busy = list(ai_waits)
+# The script's zooms (below), in the recording's time. Their first seconds are never sped through, so a
+# result held on screen ("hold" in the script) stays up long enough to read.
+zoom_windows = []
+for zm in script.get("zooms", []):
+    i = next(k for k, ev in enumerate(events) if ev["kind"] == "say" and ev["text"] == zm["say"])
+    t0 = events[i]["t"]
+    if zm.get("at") == "reply":
+        t0 = next((ev["t"] for ev in events[i + 1:] if ev["kind"] in ("reply", "navi")), t0)
+    stop = zm.get("until", ["say", "card"])
+    t1 = next((ev["t"] for ev in events[i + 1:] if ev["kind"] in stop or ev["kind"] == "end"), end)
+    zoom_windows.append((zm, t0, t1))
+    busy.append((t0, min(t1, t0 + 3.5)))
 for s in says:
     busy.append((s["t"] - 0.2, s["t"] + s.get("duration", durations.get(s["key"], 1.5)) + 0.45))
 for i, e in enumerate(e for e in events if e["kind"] == "navi"):
@@ -184,6 +196,30 @@ for a, b, _, badge in regions:
     oa, ob = out_time(a), out_time(b)
     overlays.append(f"drawtext=fontfile={BOLD}:text='AI working  ·  {SPEED}×':fontsize=26:fontcolor=0x111018:box=1:boxcolor={NAVI}:boxborderw=12:x={PAGE_W}-tw-60:y=104:enable='between(t,{oa:.2f},{ob:.2f})'")
 
+# Zooms: the script's "zooms" ease in on a spot (Navi's answer, the flags) and back out, so small text reads.
+# Each starts when a command is said (or Navi replies to it, "at": "reply") and ends before the next command
+# or card ("until": ["card"] to hold through the next commands). x, y: the spot on the 1920x1080 screen,
+# which stays put while the view closes in on it.
+RAMP = 0.6
+zoom_terms, anchor_x, anchor_y = [], [], []
+for zm, t0, t1 in zoom_windows:
+    a, b = out_time(t0) + zm.get("delay", 0.0), out_time(t1) - 0.15
+    if b - a < 2 * RAMP:
+        print(f"zoom on '{zm['say']}' skipped: only {b - a:.1f} s")
+        continue
+    f = f"clip(min((it-{a:.2f})/{RAMP},({b:.2f}-it)/{RAMP}),0,1)"
+    e = f"({f})*({f})*(3-2*({f}))"  # smoothstep: eases in and out
+    zoom_terms.append(f"{zm['z'] - 1:.3f}*{e}")
+    anchor_x.append(f"{zm['x'] * 2}*gt({f},0)")
+    anchor_y.append(f"{zm['y'] * 2}*gt({f},0)")
+    print(f"zoom {zm['z']}x on '{zm['say']}' from {title_len - FADE + a:.1f} s to {title_len - FADE + b:.1f} s")
+zoompan = ""
+if zoom_terms:
+    z = "1+" + "+".join(zoom_terms)
+    # Twice the size first, so the slow moves don't step a pixel at a time.
+    zoompan = (f"scale={W * 2}:{H * 2}:flags=lanczos,"
+               f"zoompan=z='{z}':x='({'+'.join(anchor_x)})*(1-1/zoom)':y='({'+'.join(anchor_y)})*(1-1/zoom)':d=1:s={W}x{H}:fps=30,")
+
 # The recording, cut: normal speed, the AI's thinking sped up, normal again.
 segments, cur = [], start
 for a, b, speed, _ in regions:
@@ -193,7 +229,7 @@ for a, b, speed, _ in regions:
 segments.append((cur, end, 1))
 segments = [seg for seg in segments if seg[1] - seg[0] > 0.04]
 parts = [f"[0:v]trim=start={a:.3f}:end={b:.3f},setpts=(PTS-STARTPTS)/{speed}[v{i}]" for i, (a, b, speed) in enumerate(segments)]
-parts.append("".join(f"[v{i}]" for i in range(len(segments))) + f"concat=n={len(segments)}:v=1:a=0,fps=30,{','.join(overlays)},format=yuv420p[v]")
+parts.append("".join(f"[v{i}]" for i in range(len(segments))) + f"concat=n={len(segments)}:v=1:a=0,fps=30,{zoompan}{','.join(overlays)},format=yuv420p[v]")
 run(["-i", rec["screen"], "-filter_complex", ";".join(parts), "-map", "[v]", "-c:v", "libx264", "-preset", "medium", "-crf", "18", f"{out}/main.mp4"])
 
 # Navi's chimes, as Navi plays them (voice-output.ts: sine tones with a quick fade).

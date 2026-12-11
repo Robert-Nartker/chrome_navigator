@@ -23,7 +23,7 @@ const W = 1920;
 const H = 1080;
 
 /** `goto`: a page to open while a card shows (between scenes, not said), "/…" meaning the served folder. */
-type Step = { card?: string; say?: string; cutAfter?: number; clickLink?: string; goto?: string };
+type Step = { card?: string; say?: string; cutAfter?: number; hold?: number; clickLink?: string; goto?: string };
 /** `start`: the page the recording opens on (Wikipedia's main page unless said). `serve`: a folder served at SERVED (the playground). */
 type Script = { start?: string; serve?: string; steps: Step[] };
 const SERVED = "http://127.0.0.1:8765";
@@ -335,6 +335,8 @@ async function main() {
         // answer is cut short by the next command, as talking over Navi does.
         const spoken = events.slice(said).find((e) => e.kind === "navi");
         if (spoken) await watch(Math.min(5500, ((spoken.text ?? "").length / 14) * 1000));
+        // Time to see the result (the cart, the page it ended on), for a zoom on it.
+        if (step.hold) await watch(step.hold * 1000);
       }
       await watch(150);
     }

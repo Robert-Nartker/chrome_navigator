@@ -54,7 +54,8 @@
       "say": "click decline"
     },
     {
-      "say": "add the cheapest men's sneakers in size 10 to my cart"
+      "say": "add the cheapest men's sneakers in size 10 to my cart",
+      "hold": 3
     },
     {
       "card": "It asks before anything you can't undo",
@@ -64,7 +65,51 @@
       "say": "reply to Sarah saying I'll be there at 7"
     },
     {
-      "say": "yes"
+      "say": "yes",
+      "hold": 2
+    }
+  ],
+  "zooms": [
+    {
+      "say": "show numbers",
+      "at": "reply",
+      "until": [
+        "card"
+      ],
+      "x": 300,
+      "y": 760,
+      "z": 1.6
+    },
+    {
+      "say": "what do red pandas eat?",
+      "at": "reply",
+      "x": 1880,
+      "y": 1000,
+      "z": 1.6
+    },
+    {
+      "say": "describe the screen",
+      "at": "reply",
+      "x": 1880,
+      "y": 760,
+      "z": 1.5
+    },
+    {
+      "say": "add the cheapest men's sneakers in size 10 to my cart",
+      "at": "reply",
+      "x": 1880,
+      "y": 1000,
+      "z": 1.5
+    },
+    {
+      "say": "reply to Sarah saying I'll be there at 7",
+      "at": "reply",
+      "until": [
+        "card"
+      ],
+      "x": 1880,
+      "y": 800,
+      "z": 1.35
     }
   ],
   "end": {
