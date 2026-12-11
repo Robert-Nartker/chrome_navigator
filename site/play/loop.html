@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Navi · demo loop</title>
+  <meta name="robots" content="noindex">
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: #0f0e17; overflow: hidden; }
+    body { font: 600 14px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #fff; }
+    body.idle { cursor: none; }
+    video { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #0f0e17; }
+
+    /* Hidden until the mouse moves or a key is pressed; gone again 2.5 s later. */
+    .bar {
+      position: fixed; left: 50%; bottom: 22px; transform: translate(-50%, 8px);
+      display: flex; align-items: center; gap: 12px; width: min(760px, calc(100% - 32px));
+      padding: 10px 14px; border-radius: 14px; background: rgb(15 14 23 / 0.82); backdrop-filter: blur(8px);
+      opacity: 0; pointer-events: none; transition: opacity 0.25s, transform 0.25s;
+    }
+    body.active .bar, body.paused .bar { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+    button {
+      display: grid; place-items: center; width: 36px; height: 36px; flex: none;
+      border: 0; border-radius: 10px; background: rgb(255 255 255 / 0.1); color: #fff; cursor: pointer;
+    }
+    button:hover { background: rgb(255 255 255 / 0.2); }
+    button:focus-visible, input:focus-visible { outline: 2px solid #8f8bff; outline-offset: 2px; }
+    input[type=range] { flex: 1; accent-color: #8f8bff; cursor: pointer; }
+    .time { min-width: 86px; text-align: right; font-variant-numeric: tabular-nums; color: #c9c7e8; font-weight: 500; }
+  </style>
+</head>
+<body class="active">
+  <video id="v" autoplay muted loop playsinline poster="../media/demo-poster.jpg" aria-label="Navi in action: a silent loop of voice commands and their results">
+    <source src="../media/gala-loop.mp4" type="video/mp4">
+  </video>
+  <div class="bar" role="group" aria-label="Video controls">
+    <button id="back" aria-label="Back 10 seconds"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M8 4L3.5 8.5 8 13M3.5 8.5h7a4 4 0 010 8h-1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button id="play" aria-label="Pause"><svg id="ico" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"></svg></button>
+    <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position in the video">
+    <span class="time" id="time">0:00 / 0:00</span>
+    <button id="full" aria-label="Full screen"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 7V3h4M11 3h4v4M15 11v4h-4M7 15H3v-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  </div>
+  <script>
+    const v = document.getElementById("v");
+    const seek = document.getElementById("seek");
+    const time = document.getElementById("time");
+    const ico = document.getElementById("ico");
+    const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+    const PLAY = '<path d="M5 3.5v11l9-5.5z" fill="currentColor"/>';
+    const PAUSE = '<path d="M5 3.5h3v11H5zM10 3.5h3v11h-3z" fill="currentColor"/>';
+
+    let idle = 0;
+    function wake() {
+      document.body.classList.add("active");
+      document.body.classList.remove("idle");
+      clearTimeout(idle);
+      idle = setTimeout(() => { document.body.classList.remove("active"); document.body.classList.add("idle"); }, 2500);
+    }
+    function sync() {
+      const paused = v.paused;
+      document.body.classList.toggle("paused", paused);
+      ico.innerHTML = paused ? PLAY : PAUSE;
+      document.getElementById("play").setAttribute("aria-label", paused ? "Play" : "Pause");
+    }
+    const toggle = () => (v.paused ? v.play() : v.pause());
+    const jump = (d) => { v.currentTime = Math.max(0, Math.min(v.duration || 0, v.currentTime + d)); };
+    const full = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
+
+    v.addEventListener("play", sync);
+    v.addEventListener("pause", sync);
+    v.addEventListener("timeupdate", () => {
+      if (!v.duration) return;
+      if (document.activeElement !== seek) seek.value = String(Math.round((v.currentTime / v.duration) * 1000));
+      time.textContent = `${fmt(v.currentTime)} / ${fmt(v.duration)}`;
+    });
+    seek.addEventListener("input", () => { if (v.duration) v.currentTime = (Number(seek.value) / 1000) * v.duration; });
+    seek.addEventListener("change", () => seek.blur());
+    document.getElementById("play").onclick = toggle;
+    document.getElementById("back").onclick = () => jump(-10);
+    document.getElementById("full").onclick = full;
+    v.addEventListener("click", () => { toggle(); wake(); });
+    v.addEventListener("dblclick", full);
+    for (const type of ["pointermove", "pointerdown", "touchstart"]) addEventListener(type, wake, { passive: true });
+    addEventListener("keydown", (e) => {
+      wake();
+      if (e.target === seek && (e.key === "ArrowLeft" || e.key === "ArrowRight")) return;
+      if (e.key === " " || e.key === "k") { e.preventDefault(); toggle(); }
+      else if (e.key === "ArrowLeft" || e.key === "j") jump(e.key === "j" ? -10 : -5);
+      else if (e.key === "ArrowRight" || e.key === "l") jump(e.key === "l" ? 10 : 5);
+      else if (e.key === "f") full();
+    });
+    // Autoplay can be refused until the page is clicked; if so, show the play button.
+    v.play().catch(sync);
+    sync();
+    wake();
+  </script>
+</body>
+</html>
