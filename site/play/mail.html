@@ -102,6 +102,17 @@
     }
     .reply .to { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; margin-bottom: 8px; }
     .reply .to .avatar { width: 24px; height: 24px; font-size: 10px; }
+    .sent-reply {
+      margin-top: 28px; padding: 16px 20px; border-radius: 16px; background: var(--accent-soft);
+      border: 1px solid #dcd7ff; animation: rise 0.35s ease-out;
+    }
+    .sent-reply .to { display: flex; align-items: center; gap: 10px; font-size: 14px; margin-bottom: 6px; }
+    .sent-reply .avatar { width: 28px; height: 28px; font-size: 10px; }
+    .sent-reply .sent-badge { padding: 2px 9px; border-radius: 999px; background: #dff5ea; color: #14724f; font-size: 12px; font-weight: 700; }
+    .sent-reply .when { margin-left: auto; color: var(--faint); font-size: 13px; }
+    .sent-reply p { margin: 0; font-size: 16.5px; line-height: 1.6; }
+    @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+    @media (prefers-reduced-motion: reduce) { .sent-reply { animation: none; } }
     .field { display: grid; gap: 6px; margin-bottom: 12px; }
     .field span { font-size: 13px; color: var(--muted); font-weight: 600; }
     .field input, textarea {
@@ -267,8 +278,14 @@
       document.getElementById("discard").onclick = () => { text.value = ""; __play.replies[id] = ""; document.getElementById("replybox").hidden = true; };
       document.getElementById("send").onclick = () => {
         if (!text.value.trim()) return toast("Write something first");
-        __play.sent.push({ id, to: e.from, subject: `Re: ${e.subject}`, text: text.value.trim() });
-        setFolder("inbox");
+        const reply = text.value.trim();
+        __play.sent.push({ id, to: e.from, subject: `Re: ${e.subject}`, text: reply });
+        // Like a real mail app: the reply joins the conversation, under the message it answers.
+        const box = document.getElementById("replybox");
+        box.insertAdjacentHTML("beforebegin", `<div class="sent-reply"><div class="to"><span class="avatar" aria-hidden="true" style="background:linear-gradient(135deg,#334155,#64748b)">ME</span><b>You</b><span class="sent-badge">✓ Sent</span><span class="when">Now</span></div><p>${esc(reply)}</p></div>`);
+        box.hidden = true;
+        text.value = "";
+        __play.replies[id] = "";
         toast("Message sent");
       };
     }
