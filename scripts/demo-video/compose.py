@@ -3,12 +3,14 @@
 - a title card, the recording and an end card, joined with crossfades;
 - the AI's thinking time sped up 6x (with a small badge), so nothing waits on screen;
 - short text cards in place of a narrator, fading in over the recording;
-- the user's commands and what Navi says aloud, each labelled ("YOU", "NAVI"), in their own voices, and
-  Navi's chimes where it played them (with the panel open, actions get a chime and only answers are spoken).
+- the user's commands and what Navi says aloud, in their own voices, and Navi's chimes where it played them
+  (with the panel open, actions get a chime and only answers are spoken). Navi's own live caption and side
+  panel already show the words, so the video adds no subtitles of its own; DEMO_CAPTIONS=1 adds labelled
+  ones ("YOU", "NAVI") anyway.
 
 Usage: python3 scripts/demo-video/compose.py <script.json> <out dir>   (writes <out dir>/navi-demo.mp4)
 """
-import json, subprocess, sys, textwrap
+import json, os, subprocess, sys, textwrap
 import numpy as np
 import soundfile as sf
 
@@ -147,7 +149,7 @@ def caption(lines, a, b, y0, color="white"):
 
 # Above Navi's own caption on the page (bottom centre), so the two never overlap.
 BASE = H - 270
-timed = sorted([e for e in events if e["kind"] in ("say", "navi")], key=lambda e: e["t"])
+timed = sorted([e for e in events if e["kind"] in ("say", "navi")], key=lambda e: e["t"]) if os.environ.get("DEMO_CAPTIONS") == "1" else []
 for i, ev in enumerate(timed):
     a = out_time(ev["t"])
     nxt = out_time(timed[i + 1]["t"]) if i + 1 < len(timed) else main_len
