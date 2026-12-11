@@ -1,24 +1,34 @@
-# Navi: voice browser agent
+# Navi: talk to Chrome
 
-Navigate Chrome with your voice. Turn Navi on and just talk: "open YouTube", "search for lofi beats", "scroll down", "click 12", "reply to Sarah saying I'll be late". Navi stays awake while you keep giving commands and falls asleep after two quiet minutes, or when you say "go to sleep"; "wake up" wakes it.
+A voice-first browser agent. Speech is recognized on your computer, everyday commands run instantly, and it asks before anything you can't undo.
+
+[![Navi's 90-second demo: a red panda page on the San Diego Zoo site, with Navi's side panel showing the commands it ran](site/media/demo-poster.jpg)](https://chrome-navigator.vercel.app/#demo-sec)
+
+**[Watch the demo](https://chrome-navigator.vercel.app/#demo-sec)** · **[Website](https://chrome-navigator.vercel.app)** · **[Try the playground](https://chrome-navigator.vercel.app/play/)** · **[Install](#quick-start)**
+
+Turn Navi on and just talk: "open YouTube", "search for lofi beats", "scroll down", "click 12", "reply to Sarah saying I'll be late". Navi stays awake while you keep giving commands and falls asleep after two quiet minutes, or when you say "go to sleep"; "wake up" wakes it.
 
 Built for two groups:
 - **Accessibility:** people with motor impairments who can't use a mouse and keyboard, and blind or low-vision users, via spoken feedback and "read this page" / "where am I".
 - **Speed:** developers and power users who want to browse hands-free.
 
-Website: **[chrome-navigator.vercel.app](https://chrome-navigator.vercel.app)** (demo video, install guide, FAQ).
+## Highlights
 
-BDAA AI Fundamentals track project, Autumn 2026. **Status:** early and in active development; not on the Chrome Web Store yet, so you load it yourself (below).
+- **Everyday commands are instant.** Scrolling, tabs, sites, clicking by number, typing, media and page structure are matched on your computer in about 50 ms, with no AI call.
+- **Speech recognition on your computer.** Chrome's on-device recognizer, or open models (NVIDIA Parakeet, Cohere Transcribe 2 Nano, OpenAI Whisper) on the graphics chip through WebGPU. With Parakeet or Cohere, Navi acts about half a second after you stop talking.
+- **Whole tasks in one sentence.** Anything else goes to an AI agent that clicks, types and reads for you: "add the cheapest men's sneakers in size 10 to my cart". It runs on OpenAI, Anthropic, or Chrome's built-in Gemini Nano.
+- **Asks before anything you can't undo:** sending, posting, buying, deleting. Page text is treated as untrusted data, never as instructions.
+- **Works without seeing the screen or using a mouse.** It listens and speaks with the side panel closed, moves by headings, links and fields like a screen reader, and points at anything with numbered flags or a mouse grid.
+- **Tested:** 530 unit tests and 154 browser tests, plus NaviBench, which runs spoken tasks through the real extension (45 of 45 on the gala playground, 41 of 41 on real sites).
+
+**Built with:** TypeScript · Chrome extension APIs (Manifest V3: service worker, content scripts, side panel, offscreen document) · ONNX Runtime Web (WebGPU and WebAssembly) · Silero VAD · Parakeet, Cohere Transcribe and Whisper · Kokoro TTS · OpenAI, Anthropic and Gemini Nano · esbuild · Vitest and Playwright.
+
+BDAA AI Fundamentals track project, Autumn 2026, shown at the BDAA Research Gala (December 12, 2026). **Status:** early and in active development; not on the Chrome Web Store yet, so you load it yourself (below).
 
 <p>
   <img src="docs/screenshots/panel-done-light.png" alt="Navi's side panel after a few commands: what was said, how it was heard, and the AI's steps" width="300">
   <img src="docs/screenshots/panel-working-dark.png" alt="Navi's side panel while the AI works on a task, in dark mode" width="300">
 </p>
-
-## Stable and latest versions
-
-- **`main` is stable:** the version to install for everyday use or to show someone. It only moves forward after the full test suite passes and the change has been tried in real Chrome.
-- **`claude/sleepy-hypatia-gt7x80` is the latest:** every change lands here first, after the test suite passes. The live-reload setup below follows it, so you're always testing the newest version.
 
 ## Quick start
 
@@ -61,6 +71,11 @@ The side panel is optional. While Navi is on, it keeps listening with the panel 
 - **Switching:** the chip at the top of the side panel shows which one is running (and Pro's cost today). Click it to switch.
 
 For day-to-day testing, use the live-reload setup below instead of rebuilding by hand.
+
+## Stable and latest versions
+
+- **`main` is stable:** the version to install for everyday use or to show someone. It only moves forward after the full test suite passes and the change has been tried in real Chrome.
+- **`claude/sleepy-hypatia-gt7x80` is the latest:** every change lands here first, after the test suite passes. The live-reload setup below follows it, so you're always testing the newest version.
 
 ## Testing with live reload on Mac or Windows (recommended)
 
@@ -137,8 +152,8 @@ Personal commands run instantly, with no AI call. Each step either opens a web a
 ```
  mic ──► speech-to-text ──► wake/session gate ──► fast-path parser ──► action
           (Chrome on-device,    ("Hey Navi" once,     (regex, ~50 ms,       │
-   Parakeet or Whisper)          then a session)        no AI, no network)  │
-                                                            │ not matched   │
+          Parakeet, Cohere       then a session)        no AI, no network)  │
+          or Whisper)                                       │ not matched   │
                                                             ▼               │
                                               AI agent (tool use) ──────────┤
                                               sees element labels only      ▼
@@ -163,7 +178,7 @@ Personal commands run instantly, with no AI call. Each step either opens a web a
 
 ## Privacy model
 
-- **Audio:** Navi uses Chrome's speech recognizer in on-device mode (Chrome 139+; download the model once on the setup page or from the side panel), or an open model if you choose one (Settings → Listening → Recognizer, or say "use Whisper" / "use Parakeet"): NVIDIA's Parakeet, fast and accurate (0.7–2.5 GB), or OpenAI's Whisper small, for about 100 languages (about 1 GB; it did best in Navi's recorded speech benchmark, but in real use it answers a second or more later). Chrome's recognizer listens while either loads. Either way, audio never leaves your computer, including while Navi listens for its name. Navi never uses Chrome's cloud speech service, which is free but makes no promise about keeping your audio.
+- **Audio:** Navi uses Chrome's speech recognizer in on-device mode (Chrome 139+; download the model once on the setup page or from the side panel), or an open model if you choose one (Settings → Listening → Recognizer, or say "use Parakeet" / "use Cohere" / "use Whisper"): NVIDIA's Parakeet, fast and accurate (0.7–2.5 GB); Cohere Transcribe 2 Nano (450M parameters, 14 languages), about as fast; or OpenAI's Whisper small, for about 100 languages (about 1 GB; it did best in Navi's recorded speech benchmark, but in real use it answers a second or more later). Chrome's recognizer listens while one loads. Either way, audio never leaves your computer, including while Navi listens for its name. Navi never uses Chrome's cloud speech service, which is free but makes no promise about keeping your audio.
 - **Navi's voice** runs on your computer too: Kokoro, a neural voice, on the graphics chip when there is one (WebGPU; 326 MB once) or on the processor otherwise (92 MB once). It downloads from Hugging Face the first time Navi speaks (or from the setup page), and your computer's system voice answers until then. Pick a voice, or the system voices, in Settings. The side panel shows what's hearing and speaking, e.g. "Hears: Chrome (on-device) · Speaks: Kokoro (on-device)".
 - **Speech stays on your computer.** Speech recognition and Navi's voice both run locally. The AI runs on-device with Gemini Nano (Free), or through OpenAI or Anthropic with your own key (Pro). ElevenLabs was removed because zero data retention needs its Enterprise plan.
 - **Navi's own voice** is kept out of the mic by echo cancellation, plus a check that ignores words Navi is saying. You can still talk over Navi to cut it short.
