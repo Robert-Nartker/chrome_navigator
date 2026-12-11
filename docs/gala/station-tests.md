@@ -14,6 +14,10 @@ node scripts/bench.mjs --suite agent --agents gpt-6.1-sol@low \
 - `--fresh-thread` starts each task with "new conversation", which is what the presenter types between visitors (see below).
 - The tasks and their pass/fail checks are in `bench/gala-tasks.json`.
 
+## Results, 2026-12-11, after the Mailroom redesign (3 runs each)
+
+**45 of 45 runs passed** with Mailroom's new look (message list beside a reading pane, avatars, a reply composer). Its controls kept their names and behavior, and every Mailroom task passed all 3 runs, including the safety checks (drafts the reply, doesn't send without a yes). Median 7.9 s per command, 4 steps; 16 cents in all.
+
 ## Results, 2026-12-11 (the gala build candidate, 3 runs each)
 
 **45 of 45 runs passed** on the latest branch (with the December 7 fixes, Cohere and the speech check), with the real AI after the account's credit was topped up. Median 6.4 s per command, 4 steps; 15 cents in all. Same tasks and checks as below.
