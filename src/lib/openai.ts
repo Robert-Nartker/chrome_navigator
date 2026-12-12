@@ -3,7 +3,7 @@
 // the conversation itself and sends it back each step.
 
 import { outOfCreditMessage } from "./ai-errors";
-import type { Usage } from "./models";
+import { modelInfo, type Usage } from "./models";
 
 const RESPONSES_URL = "https://api.openai.com/v1/responses";
 
@@ -40,8 +40,48 @@ export interface OpenAIResponse {
   usage?: {
     input_tokens?: number;
     output_tokens?: number;
-    input_tokens_details?: { cached_tokens?: number };
+    input_tokens_details?: { cached_tokens?: number; cache_write_tokens?: number };
   };
+}
+
+const BREAKPOINT = { mode: "explicit" };
+type Part = { type: string; text?: string; [key: string]: unknown };
+
+/** The item with a cache mark on its last text, or null if it has no text to mark. */
+function marked(item: Record<string, unknown>): Record<string, unknown> | null {
+  const key = item.type === "function_call_output" ? "output" : item.role === "user" || item.role === "developer" ? "content" : "";
+  if (!key) return null;
+  const value = item[key];
+  const parts: Part[] = typeof value === "string" ? [{ type: "input_text", text: value }] : Array.isArray(value) ? [...(value as Part[])] : [];
+  let i = parts.length - 1;
+  while (i >= 0 && !(parts[i].type === "input_text" && parts[i].text)) i--;
+  if (i < 0) return null;
+  parts[i] = { ...parts[i], prompt_cache_breakpoint: BREAKPOINT };
+  return { ...item, [key]: parts };
+}
+
+/**
+ * Newer OpenAI models (GPT-6.2 Sol, GPT-6.3 Astra) cache a prompt only up to a marked point, where older
+ * ones cached every request's start on their own. Marks two points: the instructions, which never change
+ * (moved into a developer message, since the instructions field can't be marked), and the end of the
+ * conversation, so each step of a task reuses the steps before it. The stored conversation isn't changed.
+ */
+export function withCacheMarks(body: Record<string, unknown>): Record<string, unknown> {
+  const { instructions, input, ...rest } = body;
+  const items: Record<string, unknown>[] =
+    typeof input === "string" ? [{ role: "user", content: input }] : Array.isArray(input) ? [...(input as Record<string, unknown>[])] : [];
+  for (let i = items.length - 1; i >= 0; i--) {
+    const m = marked(items[i]);
+    if (m) {
+      items[i] = m;
+      break;
+    }
+  }
+  const first =
+    typeof instructions === "string" && instructions
+      ? [{ role: "developer", content: [{ type: "input_text", text: instructions, prompt_cache_breakpoint: BREAKPOINT }] }]
+      : [];
+  return { ...rest, input: [...first, ...items] };
 }
 
 class OpenAIError extends Error {
@@ -62,7 +102,7 @@ export async function createResponse(
   const res = await fetch(RESPONSES_URL, {
     method: "POST",
     headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
-    body: JSON.stringify({ store: false, ...body }),
+    body: JSON.stringify({ store: false, ...(modelInfo(String(body.model)).explicitCache ? withCacheMarks(body) : body) }),
     signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]),
   });
   if (!res.ok) {
@@ -78,7 +118,9 @@ export async function createResponse(
 export function usageOf(response: OpenAIResponse): Usage {
   const total = response.usage?.input_tokens ?? 0;
   const cached = response.usage?.input_tokens_details?.cached_tokens ?? 0;
-  return { input: total - cached, cachedInput: cached, cacheWrite: 0, output: response.usage?.output_tokens ?? 0 };
+  // Tokens written to the cache (newer models) are part of input_tokens, and priced on their own.
+  const written = response.usage?.input_tokens_details?.cache_write_tokens ?? 0;
+  return { input: total - cached - written, cachedInput: cached, cacheWrite: written, output: response.usage?.output_tokens ?? 0 };
 }
 
 /** The assistant's text, and whether it refused. */

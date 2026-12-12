@@ -21,6 +21,8 @@ export interface ModelInfo {
   efforts: Effort[];
   price: { input: number; cachedInput: number; cacheWrite: number; output: number };
   priceNote: string;
+  /** Newer OpenAI models cache a prompt only where it's marked (openai.ts adds the marks). */
+  explicitCache?: boolean;
 }
 
 // Current-generation models only. Menus list them in this order (each provider's defaults first).
@@ -41,8 +43,10 @@ export const MODEL_CATALOG: ModelInfo[] = [
     provider: "openai",
     roles: ["agent", "router"],
     efforts: ["low", "medium", "high", "xhigh", "max"],
-    price: { input: 2, cachedInput: 0.1, cacheWrite: 2, output: 10 },
+    // Cache writes (30 minutes) cost 1.25x input.
+    price: { input: 2, cachedInput: 0.1, cacheWrite: 2.5, output: 10 },
     priceNote: "launch coverage (unverified): same as GPT-6.1 Sol",
+    explicitCache: true,
   },
   {
     id: "gpt-6-luna",
@@ -89,8 +93,9 @@ export const MODEL_CATALOG: ModelInfo[] = [
     provider: "openai",
     roles: ["agent"],
     efforts: ["low", "medium", "high", "xhigh", "max"],
-    price: { input: 8, cachedInput: 0.4, cacheWrite: 8, output: 40 },
+    price: { input: 8, cachedInput: 0.4, cacheWrite: 10, output: 40 },
     priceNote: "launch coverage (unverified), December 11, 2026",
+    explicitCache: true,
   },
   {
     id: "gpt-6-astra",
