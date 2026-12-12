@@ -30,7 +30,9 @@ describe("model catalog", () => {
   });
 
   it("offers only current-generation models", () => {
-    expect(MODEL_CATALOG.map((m) => m.id)).toEqual(["gpt-6.1-sol", "gpt-6-luna", "claude-sonnet-5-5", "claude-opus-5-5", "gemini-nano", "gpt-6-astra"]);
+    expect(MODEL_CATALOG.map((m) => m.id)).toEqual([
+      "gpt-6.1-sol", "gpt-6.2-sol", "gpt-6-luna", "claude-sonnet-5-5", "claude-opus-5-5", "gemini-nano", "gpt-6.3-astra", "gpt-6-astra",
+    ]);
     // The on-device model is free and never in the model menus (the Free/Pro switch picks it).
     expect(costOf("gemini-nano", { input: 5000, cachedInput: 0, cacheWrite: 0, output: 500 })).toBe(0);
     expect(modelInfo("gemini-nano").roles).toEqual([]);

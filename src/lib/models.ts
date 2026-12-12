@@ -36,6 +36,15 @@ export const MODEL_CATALOG: ModelInfo[] = [
     priceNote: "launch coverage (unverified)",
   },
   {
+    id: "gpt-6.2-sol",
+    label: "GPT-6.2 Sol",
+    provider: "openai",
+    roles: ["agent", "router"],
+    efforts: ["low", "medium", "high", "xhigh", "max"],
+    price: { input: 2, cachedInput: 0.1, cacheWrite: 2, output: 10 },
+    priceNote: "launch coverage (unverified): same as GPT-6.1 Sol",
+  },
+  {
     id: "gpt-6-luna",
     label: "GPT-6 Luna",
     provider: "openai",
@@ -73,6 +82,15 @@ export const MODEL_CATALOG: ModelInfo[] = [
     efforts: ["none"],
     price: { input: 0, cachedInput: 0, cacheWrite: 0, output: 0 },
     priceNote: "free: runs on this computer",
+  },
+  {
+    id: "gpt-6.3-astra",
+    label: "GPT-6.3 Astra",
+    provider: "openai",
+    roles: ["agent"],
+    efforts: ["low", "medium", "high", "xhigh", "max"],
+    price: { input: 8, cachedInput: 0.4, cacheWrite: 8, output: 40 },
+    priceNote: "launch coverage (unverified), December 11, 2026",
   },
   {
     id: "gpt-6-astra",
