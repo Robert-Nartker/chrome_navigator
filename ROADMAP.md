@@ -72,6 +72,13 @@ Navi learns the user's voice (about 30 seconds, once) and ignores other people: 
 - **First, the free wins:** a close or directional mic (a headset or podium mic, as Theo Browne uses), Chrome's noise suppression (on), and push-to-talk for demos.
 - Separating overlapping speakers (diarization, e.g. NVIDIA's Nemotron 3 Diarization) only if voice ID isn't enough.
 
+## 9. The right model for each task — *Idea*
+
+The router already sorts speech into built-in commands, tasks and noise. It could also judge how hard a task is and hand the hard ones (many steps, judgment across several pages) to the max model, GPT-6.3 Astra, or escalate when GPT-6.2 Sol fails or runs out of steps. Today the user picks the model in Settings.
+
+- **Measure first:** in NaviBench (December 12) Astra passed the same tasks as GPT-6.2 Sol at about 4x the cost, so escalation needs harder tasks where Astra actually does better before it's worth building.
+- **One confirmation for a batch:** the one task every model fails ("reply to everyone who asked me a question…") fails on Navi's design, not the model: Navi asks before each send, so one "yes" sends one reply. Asking once ("Send both?") comes before any model escalation.
+
 ## Earlier ideas
 
 - **Download and demo website** — *Idea.* A one-page site (GitHub Pages) for the launch: a download link (Chrome Web Store once listed, a GitHub release until then), the one-time setup steps, a short demo video of a hands-free task and a productivity task, and who Navi is for.
