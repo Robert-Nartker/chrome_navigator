@@ -172,6 +172,13 @@ export async function createParakeetEngine(lang: string, callbacks: SpeechCallba
     get running() {
       return wanted;
     },
+    hasWords() {
+      return phrases.speaking;
+    },
+    finishNow() {
+      // Ends the phrase in progress (it's transcribed and run as usual); the mic keeps listening.
+      if (phrases.speaking) void phrases.flush();
+    },
 
     load(onProgress) {
       loading ??= (async () => {

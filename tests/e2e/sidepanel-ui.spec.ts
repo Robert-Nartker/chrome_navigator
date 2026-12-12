@@ -933,6 +933,16 @@ test.describe("live caption", () => {
     await expect.poll(() => micOpen(panel)).toBe(false);
     await expect(voice).toHaveAttribute("data-state", "off");
 
+    // Pressed again after talking, as with a walkie-talkie: the command is done and runs now, though the
+    // recognizer is still holding the words (a phrase that isn't a whole command waits seconds for more).
+    await shortcut();
+    await expect.poll(() => recognizerLive(panel)).toBe(true);
+    await hear(panel, "open the email from Sarah");
+    await shortcut();
+    await expect(user).toContainText("open the email from Sarah", { timeout: 1500 });
+    await expect.poll(() => micOpen(panel)).toBe(false);
+    await expect(voice).toHaveAttribute("data-state", "off");
+
     // “Turn on” (or “wake up”) through push to talk turns Navi on, awake.
     await shortcut();
     await expect.poll(() => recognizerLive(panel)).toBe(true);
@@ -1364,6 +1374,30 @@ test.describe("Parakeet recognizer", () => {
         ["Yeah.", "faint", true],
         ["Go to the top.", "scroll", false],
       ]);
+    });
+  });
+
+  test.describe("push to talk", () => {
+    // A second of silence, then one sound for eight seconds: a phrase still going on when the key is pressed again.
+    test.use({ micFile: path.resolve("tests/fixtures/speech/one-long-phrase-tone.wav") });
+
+    test("pressed again while the phrase goes on, it runs at once instead of being dropped (model stubbed)", async ({ panel }) => {
+      await ears(panel, { action: "fakeParakeet", phrases: ["Scroll down a little."], loudness: true });
+      await run(panel, "use parakeet");
+      await panel.evaluate(() => (window as unknown as Hooks).navi.startListening());
+      await expect(panel.locator("#engine-label")).toContainText("Hears: Parakeet (on-device, test model)");
+      await onAsleep(panel);
+      await expect(panel.locator("#voice")).toHaveAttribute("data-state", "sleeping");
+      const shortcut = () => panel.evaluate(() => chrome.runtime.sendMessage({ type: "navi:test", action: "wake" }));
+      // Into the sound: the phrase has started. Then the key, a moment of talking, and the key again.
+      await panel.waitForTimeout(1800);
+      await shortcut();
+      await panel.waitForTimeout(700);
+      await shortcut();
+      // Run now, though the sound goes on for seconds more; without the second press it would wait for the end,
+      // and by then push to talk is over.
+      await expect(panel.locator("#log li.user .text").filter({ hasText: /Scroll down a little/ })).toHaveCount(1, { timeout: 3000 });
+      await expect(panel.locator("#voice")).toHaveAttribute("data-state", "sleeping");
     });
   });
 

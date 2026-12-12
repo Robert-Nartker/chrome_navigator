@@ -64,6 +64,8 @@ export function isEcho(heard: string, saying: string): boolean {
   const h = meaningful.length ? meaningful : all;
   return h.filter((w) => said.has(w)).length / h.length >= 0.6;
 }
+/** Push to talk pressed again to finish a phrase: how long the recognizer gets to hand over the words. */
+const FINISH_NOW_MS = 4000;
 /** Push to talk: if nothing is said this long after the key (or since the last words), Navi stops waiting. */
 export const TALK_ONCE_MS = 8000;
 /** Dictation ends by itself after this long without hearing anything. */
@@ -108,7 +110,7 @@ export class Ears {
    * Push to talk: the next phrase is a command, whether Navi is awake or asleep, and changes neither.
    * `only`: the mic was off (Navi is off), so it closes again afterwards. `since`: the key, or the last words.
    */
-  private once: { only: boolean; since: number } | null = null;
+  private once: { only: boolean; since: number; heard?: boolean; finishing?: number } | null = null;
   /** A short note under the caption, and when it was shown. */
   private notice = "";
   private noticeAt = 0;
@@ -222,6 +224,20 @@ export class Ears {
    */
   async talkOnce() {
     if (this.once) {
+      // Pressed again after talking (as with a walkie-talkie): the command is done, so it runs now instead
+      // of waiting for a pause. Pressed again before saying anything: never mind.
+      if (!this.once.finishing && (this.once.heard || this.engine?.hasWords?.()) && this.engine?.finishNow) {
+        const once = this.once;
+        once.finishing = window.setTimeout(() => {
+          // The recognizer had nothing to give after all: stop waiting.
+          if (this.once === once) {
+            earcons.sleep();
+            this.endOnce();
+          }
+        }, FINISH_NOW_MS);
+        this.engine.finishNow();
+        return;
+      }
       earcons.sleep();
       return this.endOnce();
     }
@@ -242,6 +258,7 @@ export class Ears {
   /** Push to talk is over: a mic opened just for it closes. */
   private endOnce() {
     const once = this.once;
+    window.clearTimeout(once?.finishing);
     this.once = null;
     if (once?.only && this.listening && !this.dictating) this.stop();
     this.emit();
@@ -379,7 +396,10 @@ export class Ears {
       return;
     }
     // Push to talk: still talking, so keep waiting for the end of the phrase.
-    if (this.once && text.trim()) this.once.since = Date.now();
+    if (this.once && text.trim()) {
+      this.once.since = Date.now();
+      this.once.heard = true;
+    }
     if (this.speaker.busy) {
       // Someone talking over Navi (not its own voice): stop speaking right away and show what's heard.
       if (words(text).length < 2 || isEcho(text, this.speaker.lastSaid)) return;

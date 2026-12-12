@@ -30,6 +30,10 @@ export interface SpeechEngine {
   start(): Promise<void>;
   stop(): void;
   readonly running: boolean;
+  /** Whether a phrase is being heard right now (words, or speech the model hasn't written down yet). */
+  hasWords?(): boolean;
+  /** Ends the phrase being heard now and runs it, without waiting for a pause (push to talk pressed again). */
+  finishNow?(): void;
 }
 
 // Minimal typings: these APIs are prefixed and newer than TypeScript's DOM lib.
@@ -346,6 +350,14 @@ export class WebSpeechEngine implements SpeechEngine {
       this.active = false;
       this.callbacks.onRunningChange(false);
     }
+  }
+
+  hasWords(): boolean {
+    return !!(this.phrase.done || this.phrase.live);
+  }
+
+  finishNow() {
+    this.finishPhrase("chrome");
   }
 
   /**
