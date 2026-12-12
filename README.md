@@ -23,7 +23,7 @@ Built for two groups:
 
 **Built with:** TypeScript · Chrome extension APIs (Manifest V3: service worker, content scripts, side panel, offscreen document) · ONNX Runtime Web (WebGPU and WebAssembly) · Silero VAD · Parakeet, Cohere Transcribe and Whisper · Kokoro TTS · OpenAI, Anthropic and Gemini Nano · esbuild · Vitest and Playwright.
 
-BDAA AI Fundamentals track project, Autumn 2026, shown at the BDAA Research Gala (December 12, 2026). **Status:** early and in active development; not on the Chrome Web Store yet, so you load it yourself (below).
+**Winner of the AI track at Ohio State's BDAA Research Gala** (December 12, 2026). **Status:** early and in active development; submitted to the Chrome Web Store and in review, so for now you load it yourself (below).
 
 <p>
   <img src="docs/screenshots/panel-done-light.png" alt="Navi's side panel after a few commands: what was said, how it was heard, and the AI's steps" width="300">
