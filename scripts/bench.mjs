@@ -14,8 +14,8 @@
 // Options:
 //   --suite router,agent,memory  which suites to run (default: all three)
 //   --routers a,b            router and memory models, run without reasoning (default: gpt-6-luna,claude-sonnet-5-5)
-//   --agents model@effort,…  agent models (default: gpt-6.1-sol@low,claude-sonnet-5-5@low,claude-opus-5-5@low,gpt-6-luna@none;
-//                            add gpt-6-astra@low explicitly, it costs ~5x more than the rest together)
+//   --agents model@effort,…  agent models (default: gpt-6.2-sol@low,claude-sonnet-5-5@low,claude-opus-5-5@low,gpt-6-luna@none;
+//                            add gpt-6.3-astra@low explicitly, it costs ~4x more per task than GPT-6.2 Sol)
 //   --tasks core|hard|all|id,…  agent tasks (default: core, 8 tasks; hard: the 6 multi-step ones)
 //   --repeat N               runs per task and router phrase (default 1)
 //   --max-steps N            the agent's step limit (default 20, Navi's default)
@@ -59,7 +59,7 @@ const repeat = Number(args.repeat ?? 1);
 const budget = Number(args.budget ?? 1);
 const list = (value, fallback) => String(value ?? fallback).split(",").map((s) => s.trim()).filter(Boolean);
 const routerModels = list(args.routers, "gpt-6-luna,claude-sonnet-5-5");
-const agentConfigs = list(args.agents, "gpt-6.1-sol@low,claude-sonnet-5-5@low,claude-opus-5-5@low,gpt-6-luna@none").map(
+const agentConfigs = list(args.agents, "gpt-6.2-sol@low,claude-sonnet-5-5@low,claude-opus-5-5@low,gpt-6-luna@none").map(
   (spec) => {
     const [model, effort = "low"] = spec.split("@");
     return { model, effort, label: `${model}@${effort}` };

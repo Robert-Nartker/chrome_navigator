@@ -8,7 +8,6 @@ describe("explicit prompt caching (GPT-6.2 Sol, GPT-6.3 Astra)", () => {
   it("is used only for the models that need it", () => {
     expect(modelInfo("gpt-6.2-sol").explicitCache).toBe(true);
     expect(modelInfo("gpt-6.3-astra").explicitCache).toBe(true);
-    expect(modelInfo("gpt-6.1-sol").explicitCache).toBeFalsy();
     expect(modelInfo("gpt-6-luna").explicitCache).toBeFalsy();
   });
 

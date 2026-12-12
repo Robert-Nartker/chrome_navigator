@@ -10,7 +10,7 @@ import path from "node:path";
 
 import { KOKORO, KOKORO_STAND_INS } from "./fake-models";
 import { installFakeRecognizer } from "./fake-speech";
-import { CHROMIUM, openedPage, startServer } from "./helpers";
+import { CHROMIUM, openedPage, startServer, unmarked } from "./helpers";
 import { type Settings, normalizeSettings } from "../../src/lib/settings";
 
 const DIST = path.resolve("dist");
@@ -709,7 +709,7 @@ test("setup: connecting a key checks it, then turns on that provider's recommend
       },
     });
   };
-  const openai = (route: Route) => route.fulfill({ json: { data: [{ id: "gpt-6.1-sol" }] } });
+  const openai = (route: Route) => route.fulfill({ json: { data: [{ id: "gpt-6.2-sol" }] } });
   await context.route("https://api.anthropic.com/v1/models**", anthropic);
   await context.route("https://api.openai.com/v1/models", openai);
 
@@ -748,7 +748,7 @@ test("setup: connecting a key checks it, then turns on that provider's recommend
   await setup.locator("#ai-connect").click();
   await expect(result).toContainText("Connected to OpenAI.");
   await expect(setup.locator("#ai-warning")).toContainText("doesn't list gpt-6-luna");
-  expect(await settingsOf(setup)).toMatchObject({ openaiKey: "sk-proj-test", apiKey: "sk-ant-good", model: "gpt-6.1-sol", routerModel: "gpt-6-luna" });
+  expect(await settingsOf(setup)).toMatchObject({ openaiKey: "sk-proj-test", apiKey: "sk-ant-good", model: "gpt-6.2-sol", routerModel: "gpt-6-luna" });
 
   // Reopening shows what's connected.
   await setup.reload();
@@ -825,13 +825,13 @@ test.describe("Navi Free", () => {
 
     await panel.evaluate(() => chrome.storage.local.set({ settings: { openaiKey: "sk-test" } }));
     await expect(panel.locator("#plan")).toHaveText(/^Pro · \$0(\.0+)? today$/);
-    await expect(panel.locator("#plan")).toHaveAttribute("title", /GPT-6.1 Sol for tasks and chat, GPT-6 Luna for quick checks/);
+    await expect(panel.locator("#plan")).toHaveAttribute("title", /GPT-6.2 Sol for tasks and chat, GPT-6 Luna for quick checks/);
     // Pro shows how much the AI thinks, starting at the provider's default ("low"), and changes it in one click.
     const thinking = panel.locator("#thinking");
     await expect(thinking).toBeVisible();
     await expect(thinking.getByRole("radio", { name: "Low" })).toBeChecked();
     await thinking.getByRole("radio", { name: "Extra high" }).check();
-    await expect.poll(() => settingsOf(panel)).toMatchObject({ effort: "xhigh", model: "gpt-6.1-sol" });
+    await expect.poll(() => settingsOf(panel)).toMatchObject({ effort: "xhigh", model: "gpt-6.2-sol" });
     await expect(thinking.getByRole("radio", { name: "Extra high" })).toBeChecked();
     await panel.locator("#plan").click();
     await expect(panel.locator("#plan")).toHaveText("Free");
@@ -873,7 +873,7 @@ test("reports restricted pages instead of failing silently", async ({ panel, sit
 test("AI path: Claude picks the element, extension clicks it, reply is logged", async ({ panel, site, context }) => {
   const requests: { headers: Record<string, string>; body: Record<string, unknown> }[] = [];
   await context.route("https://api.anthropic.com/**", async (route) => {
-    const body = route.request().postDataJSON() as Record<string, unknown>;
+    const body = unmarked(route.request().postDataJSON()) as Record<string, unknown>;
     requests.push({ headers: route.request().headers(), body });
     const messages = body.messages as { role: string; content: unknown }[];
     const first = messages.length === 1;
@@ -1026,7 +1026,7 @@ test("commands spoken while Navi is busy run in order", async ({ panel, site }) 
 test("fast mode: sends speed=fast, and falls back to standard speed if unavailable", async ({ panel, site, context }) => {
   const speeds: (string | undefined)[] = [];
   await context.route("https://api.anthropic.com/**", async (route) => {
-    const body = route.request().postDataJSON() as { speed?: string; model: string; messages: unknown[] };
+    const body = unmarked(route.request().postDataJSON()) as { speed?: string; model: string; messages: unknown[] };
     speeds.push(body.speed);
     if (body.speed === "fast") {
       await route.fulfill({
@@ -1058,7 +1058,7 @@ test("personal commands: the AI saves one, then it runs instantly without the AI
   let calls = 0;
   await context.route("https://api.anthropic.com/**", async (route) => {
     calls++;
-    const body = route.request().postDataJSON() as { model: string; messages: unknown[] };
+    const body = unmarked(route.request().postDataJSON()) as { model: string; messages: unknown[] };
     const first = body.messages.length === 1;
     await route.fulfill({
       status: 200,
@@ -1307,7 +1307,7 @@ test("AI vision: looks at a tagged screenshot, then clicks a spot by coordinates
     return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2), dpr: devicePixelRatio };
   });
   await context.route("https://api.anthropic.com/**", async (route) => {
-    const body = route.request().postDataJSON() as { model: string; messages: { role: string; content: unknown }[] };
+    const body = unmarked(route.request().postDataJSON()) as { model: string; messages: { role: string; content: unknown }[] };
     bodies.push(body);
     const turn = bodies.length;
     const content =
@@ -1341,7 +1341,7 @@ test("AI vision: looks at a tagged screenshot, then clicks a spot by coordinates
 
 function routerOrAgent(route: (body: Record<string, unknown>) => unknown) {
   return async (r: import("@playwright/test").Route) => {
-    const body = r.request().postDataJSON() as Record<string, unknown>;
+    const body = unmarked(r.request().postDataJSON()) as Record<string, unknown>;
     const content = route(body);
     await r.fulfill({
       status: 200,
@@ -1422,7 +1422,7 @@ test("the AI scrolls a side panel (a column of filters) by naming an element in 
   const bodies: { input: { type?: string; output?: string; content?: unknown; role?: string }[] }[] = [];
   const call = (name: string, args: object) => ({ type: "function_call", id: `fc_${name}`, call_id: `call_${name}`, name, arguments: JSON.stringify(args) });
   await context.route("https://api.openai.com/v1/responses", (route) => {
-    const body = route.request().postDataJSON();
+    const body = unmarked(route.request().postDataJSON());
     bodies.push(body);
     const outputs = body.input.filter((x: { type?: string }) => x.type === "function_call_output").map((x: { output: string }) => x.output);
     if (!outputs.length) return route.fulfill(openaiReply([call("look_at_page", {})]));
@@ -1477,7 +1477,7 @@ test("GPT agent: OpenAI picks the element, extension clicks it, and the cost is 
   const bodies: Record<string, unknown>[] = [];
   const auth: string[] = [];
   await context.route("https://api.openai.com/v1/responses", async (route) => {
-    const body = route.request().postDataJSON() as Record<string, unknown>;
+    const body = unmarked(route.request().postDataJSON()) as Record<string, unknown>;
     bodies.push(body);
     auth.push(route.request().headers()["authorization"] ?? "");
     const input = body.input as { role?: string; content?: unknown; type?: string }[];
@@ -1781,7 +1781,7 @@ test("hovering by voice opens a menu that opens under the mouse; with “increas
 test("describe the screen: the AI looks and describes it for someone who can't see it", async ({ panel, context }) => {
   const bodies: { input: { role?: string; content?: unknown }[] }[] = [];
   await context.route("https://api.openai.com/v1/responses", (route) => {
-    bodies.push(route.request().postDataJSON());
+    bodies.push(unmarked(route.request().postDataJSON()));
     return route.fulfill(
       openaiReply([{ type: "message", role: "assistant", content: [{ type: "output_text", text: "A test page with a Subscribe button and a few links." }] }]),
     );
@@ -1846,7 +1846,7 @@ test.describe("helpers", () => {
     const main: Body[] = [];
     const helper: Body[] = [];
     await context.route("https://api.openai.com/v1/responses", async (route) => {
-      const body = route.request().postDataJSON() as Body;
+      const body = unmarked(route.request().postDataJSON()) as Body;
       if (isHelper(body)) {
         helper.push(body);
         if (helper.length === 1) {
@@ -1865,9 +1865,9 @@ test.describe("helpers", () => {
     await usePro(panel);
     await type(panel, "get a helper to subscribe on the test page");
 
-    // The helper ran on the helper model (GPT-6.1 Sol, low), with page tools only, in its own window.
+    // The helper ran on the helper model (GPT-6.2 Sol, low), with page tools only, in its own window.
     await expect.poll(() => helper.length).toBe(2);
-    expect(helper[0]).toMatchObject({ model: "gpt-6.1-sol", reasoning: { effort: "low" } });
+    expect(helper[0]).toMatchObject({ model: "gpt-6.2-sol", reasoning: { effort: "low" } });
     const tools = helper[0].tools!.map((t) => t.name);
     expect(tools).toContain("click");
     for (const missing of ["start_helper", "check_helpers", "stop_helper", "close_tabs", "say", "save_command"]) expect(tools).not.toContain(missing);
@@ -1892,14 +1892,14 @@ test.describe("helpers", () => {
     await expect.poll(() => said(panel)).toBe("Your helper subscribed on the test page.");
     await expect(notes(panel).filter({ hasText: "Helper 1" })).toContainText("finished: Subscribed on the helper's copy");
     const log = await panel.evaluate(async () => (await chrome.storage.local.get("metrics")).metrics as { command: string; path: string; model: string }[]);
-    expect(log.find((m) => m.command.startsWith("(helper)"))).toMatchObject({ path: "background", model: "gpt-6.1-sol" });
+    expect(log.find((m) => m.command.startsWith("(helper)"))).toMatchObject({ path: "background", model: "gpt-6.2-sol" });
     await expect(panel.locator("#helpers")).toBeHidden();
   });
 
   test("“stop” stops helpers too, and a helper's window is muted", async ({ panel, context, baseUrl }) => {
     let helperSteps = 0;
     await context.route("https://api.openai.com/v1/responses", async (route) => {
-      const body = route.request().postDataJSON() as Body;
+      const body = unmarked(route.request().postDataJSON()) as Body;
       if (isHelper(body)) {
         helperSteps++;
         return route.fulfill(openaiReply([call("wait", { seconds: 1 }, `w${helperSteps}`)]));
@@ -1922,7 +1922,7 @@ test.describe("helpers", () => {
   test("a command cut off while the AI's step runs leaves the conversation usable (no “No tool output found”)", async ({ panel, context }) => {
     const bodies: Body[] = [];
     await context.route("https://api.openai.com/v1/responses", async (route) => {
-      const body = route.request().postDataJSON() as Body;
+      const body = unmarked(route.request().postDataJSON()) as Body;
       bodies.push(body);
       // As OpenAI does: every step asked for needs exactly one result.
       const items = body.input as { type?: string; call_id?: string }[];
@@ -1961,7 +1961,7 @@ test.describe("helpers", () => {
     const helperBodies: Record<string, Body[]> = {};
     const reports: string[] = [];
     await context.route("https://api.openai.com/v1/responses", async (route) => {
-      const body = route.request().postDataJSON() as Body;
+      const body = unmarked(route.request().postDataJSON()) as Body;
       if (isHelper(body)) {
         const task = /Task from Navi: "(.*)"/.exec(String(body.input[0].content))?.[1] ?? "";
         (helperBodies[task] ??= []).push(body);
@@ -2016,7 +2016,7 @@ test.describe("helpers", () => {
   test("a helper asks a question: a ding and a card, never spoken from a background window; answered by voice or from the card", async ({ panel, site, context, baseUrl }) => {
     const helperBodies: Body[] = [];
     await context.route("https://api.openai.com/v1/responses", async (route) => {
-      const body = route.request().postDataJSON() as Body;
+      const body = unmarked(route.request().postDataJSON()) as Body;
       if (isHelper(body)) {
         helperBodies.push(body);
         const last = outputs(body).at(-1) ?? "";
@@ -2076,7 +2076,7 @@ test.describe("helpers", () => {
     let focused = () => {};
     const inHelperWindow = new Promise<void>((resolve) => (focused = resolve));
     await context.route("https://api.openai.com/v1/responses", async (route) => {
-      const body = route.request().postDataJSON() as Body;
+      const body = unmarked(route.request().postDataJSON()) as Body;
       if (isHelper(body)) {
         if (outputs(body).length) return route.fulfill(openaiReply([message("Done.")]));
         // It asks once the user has gone to its window.
@@ -2105,7 +2105,7 @@ test.describe("helpers", () => {
     const helperBodies: Body[] = [];
     let mainTurns = 0;
     await context.route("https://api.openai.com/v1/responses", async (route) => {
-      const body = route.request().postDataJSON() as Body;
+      const body = unmarked(route.request().postDataJSON()) as Body;
       if (isHelper(body)) {
         helperBodies.push(body);
         const told = outputs(body).some((o) => o.includes("Message from Navi about your task: Also check the about page."));
@@ -2140,7 +2140,7 @@ test.describe("helpers", () => {
     const hold = new Promise<void>((resolve) => (release = resolve));
     const mainBodies: Body[] = [];
     await context.route("https://api.openai.com/v1/responses", async (route) => {
-      const body = route.request().postDataJSON() as Body;
+      const body = unmarked(route.request().postDataJSON()) as Body;
       if (isHelper(body)) {
         await hold;
         return route.fulfill(openaiReply([message("Done.")])).catch(() => undefined);
@@ -2200,7 +2200,7 @@ test.describe("helpers", () => {
   test("Settings: the helper model and reasoning, per mode", async ({ panel, context }) => {
     const options = await context.newPage();
     await options.goto(panel.url().replace("sidepanel.html", "options.html"));
-    await expect(options.locator("#subagentModel")).toHaveValue("gpt-6.1-sol");
+    await expect(options.locator("#subagentModel")).toHaveValue("gpt-6.2-sol");
     await expect(options.locator("#subagentEffort")).toHaveValue("low");
     await options.locator("#aiMode").selectOption("pro");
     await options.locator("#subagentModel").selectOption("claude-sonnet-5-5");
@@ -2218,7 +2218,7 @@ test.describe("helpers", () => {
     expect(normalizeSettings(await stored(), "free").helperMinutes).toBe(30);
     // Free keeps its own.
     await options.locator("#aiMode").selectOption("free");
-    await expect(options.locator("#subagentModel")).toHaveValue("gpt-6.1-sol");
+    await expect(options.locator("#subagentModel")).toHaveValue("gpt-6.2-sol");
     await options.locator("#aiMode").selectOption("pro");
     await expect(options.locator("#subagentEffort")).toHaveValue("medium");
   });
@@ -2257,7 +2257,7 @@ test.describe("Navi's window", () => {
     const hold = new Promise<void>((resolve) => (release = resolve));
     let calls = 0;
     await context.route("https://api.openai.com/v1/responses", async (route) => {
-      const input = (route.request().postDataJSON() as { input: { content?: unknown }[] }).input;
+      const input = (unmarked(route.request().postDataJSON()) as { input: { content?: unknown }[] }).input;
       if (++calls === 1) {
         await hold;
         const id = Number(String(input[0].content).match(/\[(\d+)\] button "Subscribe"/)?.[1]);
@@ -2429,7 +2429,7 @@ test("typed: a message goes straight to the main model as chat, with the tabs bu
   const bodies: Record<string, unknown>[] = [];
   let routerCalls = 0;
   await context.route("https://api.openai.com/v1/responses", async (route) => {
-    const body = route.request().postDataJSON() as Record<string, unknown>;
+    const body = unmarked(route.request().postDataJSON()) as Record<string, unknown>;
     if (body.text) {
       routerCalls++;
       return route.abort();
@@ -2442,7 +2442,7 @@ test("typed: a message goes straight to the main model as chat, with the tabs bu
     );
   });
   await panel.evaluate(() =>
-    chrome.storage.local.set({ settings: { openaiKey: "sk-openai-test", model: "gpt-6.1-sol", routerModel: "gpt-6-luna" } }),
+    chrome.storage.local.set({ settings: { openaiKey: "sk-openai-test", model: "gpt-6.2-sol", routerModel: "gpt-6-luna" } }),
   );
   await panel.waitForFunction(() => document.getElementById("key-banner")?.hidden === true);
 
@@ -2480,7 +2480,7 @@ test("memory: Navi remembers what the user says (never what a page says), uses i
   const curatorBodies: Record<string, unknown>[] = [];
   let note = "About the user\n- Name: Sam\nPreferences\n- Vegetarian";
   await context.route("https://api.openai.com/v1/responses", async (route) => {
-    const body = route.request().postDataJSON() as Record<string, unknown>;
+    const body = unmarked(route.request().postDataJSON()) as Record<string, unknown>;
     if (body.prompt_cache_key === "navi-memory") {
       curatorBodies.push(body);
       return route.fulfill(openaiReply([{ type: "message", role: "assistant", content: [{ type: "output_text", text: note }] }]));
@@ -2574,7 +2574,7 @@ test("memory: Navi remembers what the user says (never what a page says), uses i
 test("typed: a task looks at the page first, then acts, and knows what happened recently", async ({ panel, site, context }) => {
   const bodies: Record<string, unknown>[] = [];
   await context.route("https://api.openai.com/v1/responses", async (route) => {
-    const body = route.request().postDataJSON() as Record<string, unknown>;
+    const body = unmarked(route.request().postDataJSON()) as Record<string, unknown>;
     bodies.push(body);
     const input = body.input as { type?: string; output?: string }[];
     if (bodies.length === 1) {
@@ -2596,7 +2596,7 @@ test("typed: a task looks at the page first, then acts, and knows what happened 
     );
   });
   await panel.evaluate(() =>
-    chrome.storage.local.set({ settings: { openaiKey: "sk-openai-test", model: "gpt-6.1-sol", routerModel: "off" } }),
+    chrome.storage.local.set({ settings: { openaiKey: "sk-openai-test", model: "gpt-6.2-sol", routerModel: "off" } }),
   );
   await panel.waitForFunction(() => document.getElementById("key-banner")?.hidden === true);
 
@@ -2619,7 +2619,7 @@ test("typed: a task looks at the page first, then acts, and knows what happened 
 test("GPT agent: reasoning is carried between steps and screenshots are sent as images", async ({ panel, site, context }) => {
   const bodies: Record<string, unknown>[] = [];
   await context.route("https://api.openai.com/v1/responses", async (route) => {
-    const body = route.request().postDataJSON() as Record<string, unknown>;
+    const body = unmarked(route.request().postDataJSON()) as Record<string, unknown>;
     bodies.push(body);
     if (bodies.length === 1) {
       return route.fulfill(
@@ -2634,7 +2634,7 @@ test("GPT agent: reasoning is carried between steps and screenshots are sent as 
     );
   });
   await panel.evaluate(() =>
-    chrome.storage.local.set({ settings: { openaiKey: "sk-openai-test", model: "gpt-6.1-sol", effort: "low", routerModel: "off" } }),
+    chrome.storage.local.set({ settings: { openaiKey: "sk-openai-test", model: "gpt-6.2-sol", effort: "low", routerModel: "off" } }),
   );
   await site.bringToFront();
   await run(panel, "what's on the screen");
@@ -2651,7 +2651,7 @@ test("GPT agent: reasoning is carried between steps and screenshots are sent as 
 test("GPT router: a loosely worded command runs on the fast path, and its cost is logged", async ({ panel, site, context }) => {
   const bodies: Record<string, unknown>[] = [];
   await context.route("https://api.openai.com/v1/responses", (route) => {
-    bodies.push(route.request().postDataJSON() as Record<string, unknown>);
+    bodies.push(unmarked(route.request().postDataJSON()) as Record<string, unknown>);
     return route.fulfill(
       openaiReply(
         [
@@ -2689,7 +2689,7 @@ test("no key: Navi runs Free, and says when its on-device AI isn't ready", async
     calls++;
     return route.abort();
   });
-  await panel.evaluate(() => chrome.storage.local.set({ settings: { model: "gpt-6.1-sol", routerModel: "gpt-6-luna" } }));
+  await panel.evaluate(() => chrome.storage.local.set({ settings: { model: "gpt-6.2-sol", routerModel: "gpt-6-luna" } }));
   await panel.waitForFunction(() => document.getElementById("key-banner")?.hidden === false);
   await run(panel, "which of these plans is the best deal");
   // This test browser can't run Chrome's on-device model.
@@ -3198,7 +3198,7 @@ test("keyboard only: Tab reaches every panel control, each visible and named, an
 test("the AI clicking without an element number is told so, and the user never sees “Clicking number null”", async ({ panel, site, context }) => {
   const outputs: string[] = [];
   await context.route("https://api.openai.com/v1/responses", (route) => {
-    const body = route.request().postDataJSON() as { input: { type?: string; output?: string }[] };
+    const body = unmarked(route.request().postDataJSON()) as { input: { type?: string; output?: string }[] };
     const done = body.input.filter((i) => i.type === "function_call_output").map((i) => i.output ?? "");
     outputs.push(...done);
     if (!done.length) {
@@ -3206,7 +3206,7 @@ test("the AI clicking without an element number is told so, and the user never s
     }
     return route.fulfill(openaiReply([{ type: "message", role: "assistant", content: [{ type: "output_text", text: "Sorry, I couldn't tell which one." }] }]));
   });
-  await panel.evaluate(() => chrome.storage.local.set({ settings: { openaiKey: "sk-openai-test", model: "gpt-6.1-sol", routerModel: "off" } }));
+  await panel.evaluate(() => chrome.storage.local.set({ settings: { openaiKey: "sk-openai-test", model: "gpt-6.2-sol", routerModel: "off" } }));
   await site.bringToFront();
   await run(panel, "click the thing for me");
   await expect(panel.locator("#log li.navi").last()).toContainText("couldn't tell which one");

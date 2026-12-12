@@ -161,7 +161,7 @@ async function main() {
   const setup = context.pages().find((p) => p.url().includes("setup.html")) ?? (await extensionPage(context, id, "setup.html"));
   await setup.evaluate(() =>
     chrome.storage.local.set({
-      settings: { openaiKey: "sk-proxy", model: "gpt-6.1-sol", aiMode: "pro", feedback: "minimal", stayAwake: true, speechOutput: "chrome", memory: false },
+      settings: { openaiKey: "sk-proxy", model: "gpt-6.2-sol", aiMode: "pro", feedback: "minimal", stayAwake: true, speechOutput: "chrome", memory: false },
     }),
   );
   // The page Chrome opens with, then Navi's side panel: opened by a real click, which Chrome requires.

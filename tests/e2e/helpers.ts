@@ -48,3 +48,27 @@ export async function openedPage(context: BrowserContext, matches: (url: string)
   }
   throw new Error("No new tab reached the address the test expected.");
 }
+
+type Part = { type?: string; text?: string; prompt_cache_breakpoint?: unknown };
+type Item = { role?: string; type?: string; content?: unknown; output?: unknown };
+const isMarked = (v: unknown): v is Part[] => Array.isArray(v) && v.some((p: Part) => p?.prompt_cache_breakpoint);
+/** Parts without their cache mark; a single marked text was a plain string before it was marked. */
+const plain = (parts: Part[]) =>
+  parts.length === 1 && parts[0].type === "input_text" ? parts[0].text : parts.map(({ prompt_cache_breakpoint: _, ...p }) => p);
+
+/**
+ * An OpenAI request body as Navi built it, before openai.ts added the cache marks that newer models need
+ * (the instructions moved into a marked developer message, the last text marked), so specs can read
+ * `instructions` and `input` the same way for every model. Other bodies come back unchanged.
+ */
+export function unmarked<T>(body: T): T {
+  const b = body as { instructions?: unknown; input?: unknown };
+  if (!b || !Array.isArray(b.input)) return body;
+  const input = [...(b.input as Item[])];
+  let instructions = b.instructions;
+  if (input[0]?.role === "developer" && isMarked(input[0].content)) instructions = (input.shift()!.content as Part[]).map((p) => p.text).join("");
+  const items = input.map((item) =>
+    isMarked(item.content) ? { ...item, content: plain(item.content) } : isMarked(item.output) ? { ...item, output: plain(item.output) } : item,
+  );
+  return { ...b, instructions, input: items } as T;
+}

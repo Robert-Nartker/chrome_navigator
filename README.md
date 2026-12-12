@@ -40,7 +40,7 @@ npm run build          # outputs the extension to dist/
 1. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**, and pick the `dist/` folder.
 2. A setup tab opens. Click **Allow microphone**. Chrome only lets extensions ask for the mic from a normal tab, so this one-time step is required.
 3. Optional: under **Connect an AI**, pick OpenAI or Anthropic and paste an API key. Navi checks the key and turns on that provider's recommended models:
-   - **OpenAI:** GPT-6.1 Sol for tasks and GPT-6 Luna for quick checks.
+   - **OpenAI:** GPT-6.2 Sol for tasks and GPT-6 Luna for quick checks.
    - **Anthropic:** Claude Sonnet 5.5 for both.
 
    Built-in commands work without a key.
@@ -174,7 +174,7 @@ Personal commands run instantly, with no AI call. Each step either opens a web a
   - **Noise or someone else talking:** fails quietly ("tiktok tiktok", a TV in the background).
 
   There's no hardcoded ignore list; noise that gets transcribed as words is a speech-recognition problem to fix at the source. Looser phrasing of built-in commands ("scroll down further", "scrawl down") is still matched locally.
-- **AI path** (`src/lib/agent.ts`): the model gets the command plus a compact element list (`[12] button "Sign in"`) and calls tools: `click`, `type_text`, `scroll`, `navigate`, `switch_tab`, `press_key`, `read_page`, and a few more. After each action it gets a fresh snapshot, and it finishes with one short spoken sentence. The default is GPT-6.1 Sol at low reasoning with an OpenAI key, or Claude Sonnet 5.5 at low reasoning with a Claude key. Low reasoning keeps thinking short, so actions start quickly. With only one key, Navi uses that provider's defaults. The side panel's Thinking switch picks Low, Medium or Extra high reasoning; Settings has every level, Claude Opus 5.5 (optional 2x-price fast mode), GPT-6 Astra, and mixing providers when you have both keys. A task stops after 20 steps (changeable in Settings), except in YOLO mode.
+- **AI path** (`src/lib/agent.ts`): the model gets the command plus a compact element list (`[12] button "Sign in"`) and calls tools: `click`, `type_text`, `scroll`, `navigate`, `switch_tab`, `press_key`, `read_page`, and a few more. After each action it gets a fresh snapshot, and it finishes with one short spoken sentence. The default is GPT-6.2 Sol at low reasoning with an OpenAI key, or Claude Sonnet 5.5 at low reasoning with a Claude key. Low reasoning keeps thinking short, so actions start quickly. With only one key, Navi uses that provider's defaults. The side panel's Thinking switch picks Low, Medium or Extra high reasoning; Settings has every level, Claude Opus 5.5 (optional 2x-price fast mode), GPT-6.3 Astra (the max option: as accurate as GPT-6.2 Sol in NaviBench, slower and about 4x the cost; [comparison](docs/research/model-comparison-2026-12.md)), and mixing providers when you have both keys. A task stops after 20 steps (changeable in Settings), except in YOLO mode.
 
 ## Privacy model
 
@@ -246,8 +246,8 @@ npm run bench:mock        # checks the harness with fake API replies (free)
 
 **Default models** (any without a key are skipped):
 - Routers (reasoning off): GPT-6 Luna, Claude Sonnet 5.5.
-- Agents: GPT-6.1 Sol and Claude Sonnet 5.5 at low reasoning (the defaults), Claude Opus 5.5 at low, GPT-6 Luna with reasoning off.
-- GPT-6 Astra costs about 5x more than the rest together, so add it on purpose: `--agents gpt-6-astra@low`.
+- Agents: GPT-6.2 Sol and Claude Sonnet 5.5 at low reasoning (the defaults), Claude Opus 5.5 at low, GPT-6 Luna with reasoning off.
+- GPT-6.3 Astra costs about 4x more per task than GPT-6.2 Sol, so add it on purpose: `--agents gpt-6.3-astra@low`.
 
 **Options:**
 - Change models with `--routers a,b` and `--agents model@effort,...`, e.g. `--agents claude-opus-5-5@medium`.

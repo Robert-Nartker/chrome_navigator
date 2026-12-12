@@ -31,7 +31,7 @@ describe("saving each mode's own settings", () => {
     const stored = await loadStoredSettings();
     expect(stored.modes?.pro).toEqual({ subagentModel: "claude-sonnet-5-5", subagentEffort: "medium" });
     expect(stored.modes?.free).toBeUndefined();
-    expect(normalizeSettings(stored, "free").subagentModel).toBe("gpt-6.1-sol");
+    expect(normalizeSettings(stored, "free").subagentModel).toBe("gpt-6.2-sol");
     expect(normalizeSettings({ ...stored, openaiKey: "sk" })).toMatchObject({ subagentModel: "claude-sonnet-5-5", subagentEffort: "medium" });
   });
 });

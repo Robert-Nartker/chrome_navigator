@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MODEL_CATALOG, addUsage, claudeReasoning, costOf, effortFor, formatCost, modelInfo } from "../../src/lib/models";
+import { MODEL_CATALOG, RETIRED_MODELS, addUsage, claudeReasoning, costOf, effortFor, formatCost, modelInfo } from "../../src/lib/models";
 import { parseDecision } from "../../src/lib/router";
 import { DEFAULT_SETTINGS, keyFor, normalizeSettings, activeSettings } from "../../src/lib/settings";
 
@@ -19,20 +19,21 @@ describe("model catalog", () => {
 
   it("clamps reasoning effort to what each model supports", () => {
     expect(effortFor("claude-opus-5-5", "none")).toBe("low");
-    expect(effortFor("gpt-6-astra", "none")).toBe("low");
+    expect(effortFor("gpt-6.3-astra", "none")).toBe("low");
     expect(effortFor("gpt-6-luna", "none")).toBe("none");
-    expect(effortFor("gpt-6.1-sol", "medium")).toBe("medium");
-    expect(effortFor("gpt-6.1-sol", "none")).toBe("low");
-    expect(effortFor("gpt-6-astra", "max")).toBe("max");
+    expect(effortFor("gpt-6.2-sol", "medium")).toBe("medium");
+    expect(effortFor("gpt-6.2-sol", "none")).toBe("low");
+    expect(effortFor("gpt-6.3-astra", "max")).toBe("max");
     expect(effortFor("claude-sonnet-5-5", "xhigh")).toBe("xhigh");
     expect(effortFor("claude-opus-5-5", "max")).toBe("max");
     expect(effortFor("claude-sonnet-5-5", "none")).toBe("none");
   });
 
   it("offers only current-generation models", () => {
-    expect(MODEL_CATALOG.map((m) => m.id)).toEqual([
-      "gpt-6.1-sol", "gpt-6.2-sol", "gpt-6-luna", "claude-sonnet-5-5", "claude-opus-5-5", "gemini-nano", "gpt-6.3-astra", "gpt-6-astra",
-    ]);
+    expect(MODEL_CATALOG.map((m) => m.id)).toEqual(["gpt-6.2-sol", "gpt-6-luna", "claude-sonnet-5-5", "claude-opus-5-5", "gemini-nano", "gpt-6.3-astra"]);
+    // Saved settings on GPT-6.1 Sol or GPT-6 Astra move to their successors.
+    expect(RETIRED_MODELS["gpt-6.1-sol"]).toBe("gpt-6.2-sol");
+    expect(RETIRED_MODELS["gpt-6-astra"]).toBe("gpt-6.3-astra");
     // The on-device model is free and never in the model menus (the Free/Pro switch picks it).
     expect(costOf("gemini-nano", { input: 5000, cachedInput: 0, cacheWrite: 0, output: 500 })).toBe(0);
     expect(modelInfo("gemini-nano").roles).toEqual([]);
@@ -71,7 +72,7 @@ describe("which models run", () => {
   };
 
   it("OpenAI key: Luna for quick checks, Sol at low reasoning for tasks", () => {
-    expect(pick({ openaiKey: "oai" })).toEqual({ model: "gpt-6.1-sol", effort: "low", routerModel: "gpt-6-luna" });
+    expect(pick({ openaiKey: "oai" })).toEqual({ model: "gpt-6.2-sol", effort: "low", routerModel: "gpt-6-luna" });
   });
 
   it("Claude key only: Sonnet 5.5 for both, without thinking for quick checks", () => {
@@ -97,14 +98,14 @@ describe("which models run", () => {
     expect(pick({ openaiKey: "oai", aiMode: "free" })).toEqual(free);
     // Pro without a key isn't possible: it stays Free.
     expect(pick({ aiMode: "pro" })).toEqual(free);
-    expect(pick({ openaiKey: "oai", aiMode: "pro" }).model).toBe("gpt-6.1-sol");
+    expect(pick({ openaiKey: "oai", aiMode: "pro" }).model).toBe("gpt-6.2-sol");
   });
 
   it("moves saved settings off retired models", () => {
     const s = normalizeSettings({ model: "claude-sonnet-5", routerModel: "claude-haiku-4-5" });
     expect([s.model, s.routerModel]).toEqual(["claude-sonnet-5-5", "claude-sonnet-5-5"]);
     const g = normalizeSettings({ model: "gpt-6-sol", routerModel: "gpt-6-sol" });
-    expect([g.model, g.routerModel]).toEqual(["gpt-6.1-sol", "gpt-6.1-sol"]);
+    expect([g.model, g.routerModel]).toEqual(["gpt-6.2-sol", "gpt-6.2-sol"]);
   });
 
   it("keeps Free's and Pro's own settings: saved for the mode, else saved before modes existed, else the mode's default", () => {
@@ -121,8 +122,8 @@ describe("which models run", () => {
     expect(normalizeSettings({ ...pro, maxAgentSteps: 25 }).maxAgentSteps).toBe(25);
     // Another mode's settings can be shown without switching.
     expect(normalizeSettings(stored, "free").memory).toBe(true);
-    // Helper agents default to GPT-6.1 Sol at low reasoning.
-    expect(normalizeSettings(pro)).toMatchObject({ subagentModel: "gpt-6.1-sol", subagentEffort: "low" });
+    // Helper agents default to GPT-6.2 Sol at low reasoning.
+    expect(normalizeSettings(pro)).toMatchObject({ subagentModel: "gpt-6.2-sol", subagentEffort: "low" });
   });
 
   it("asks rarely by default; YOLO only has to be chosen", () => {

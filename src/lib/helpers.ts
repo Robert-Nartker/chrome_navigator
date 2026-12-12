@@ -1,5 +1,5 @@
 // Helpers: background agents that Navi's main AI starts for side tasks, like subagents in Claude Code.
-// Each runs on the helper model (Settings; GPT-6.1 Sol at low reasoning by default) in a browser window
+// Each runs on the helper model (Settings; GPT-6.2 Sol at low reasoning by default) in a browser window
 // of its own, opened without taking focus, or without a window for tasks that are only thinking and
 // writing. The main AI checks on them and stops them when it wants; when one ends, its report goes back
 // to the main AI, which decides what to tell the user.

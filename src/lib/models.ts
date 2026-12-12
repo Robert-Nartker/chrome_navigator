@@ -28,16 +28,6 @@ export interface ModelInfo {
 // Current-generation models only. Menus list them in this order (each provider's defaults first).
 export const MODEL_CATALOG: ModelInfo[] = [
   {
-    id: "gpt-6.1-sol",
-    label: "GPT-6.1 Sol",
-    provider: "openai",
-    roles: ["agent", "router"],
-    // Unlike GPT-6 Sol it can't turn reasoning off; "low" is the least.
-    efforts: ["low", "medium", "high", "xhigh", "max"],
-    price: { input: 2, cachedInput: 0.1, cacheWrite: 2, output: 10 },
-    priceNote: "launch coverage (unverified)",
-  },
-  {
     id: "gpt-6.2-sol",
     label: "GPT-6.2 Sol",
     provider: "openai",
@@ -45,7 +35,7 @@ export const MODEL_CATALOG: ModelInfo[] = [
     efforts: ["low", "medium", "high", "xhigh", "max"],
     // Cache writes (30 minutes) cost 1.25x input.
     price: { input: 2, cachedInput: 0.1, cacheWrite: 2.5, output: 10 },
-    priceNote: "launch coverage (unverified): same as GPT-6.1 Sol",
+    priceNote: "launch coverage (unverified): same price as GPT-6.1 Sol, which it replaced on December 12, 2026",
     explicitCache: true,
   },
   {
@@ -88,8 +78,9 @@ export const MODEL_CATALOG: ModelInfo[] = [
     priceNote: "free: runs on this computer",
   },
   {
+    // The max option for hard tasks: in NaviBench (December 12) as accurate as GPT-6.2 Sol, slower, about 4x the cost.
     id: "gpt-6.3-astra",
-    label: "GPT-6.3 Astra",
+    label: "GPT-6.3 Astra (max)",
     provider: "openai",
     roles: ["agent"],
     efforts: ["low", "medium", "high", "xhigh", "max"],
@@ -97,26 +88,19 @@ export const MODEL_CATALOG: ModelInfo[] = [
     priceNote: "launch coverage (unverified), December 11, 2026",
     explicitCache: true,
   },
-  {
-    id: "gpt-6-astra",
-    label: "GPT-6 Astra",
-    provider: "openai",
-    roles: ["agent"],
-    efforts: ["low", "medium", "high", "xhigh", "max"],
-    price: { input: 10, cachedInput: 1, cacheWrite: 10, output: 50 },
-    priceNote: "launch coverage (unverified); cached input assumed 10%",
-  },
 ];
 
 /** What Navi uses with each provider's key: a thinking-off model for quick checks, a low-reasoning one for tasks. */
 export const PROVIDER_DEFAULTS: Record<ApiProvider, { name: string; model: string; effort: Effort; routerModel: string }> = {
-  openai: { name: "OpenAI", model: "gpt-6.1-sol", effort: "low", routerModel: "gpt-6-luna" },
+  openai: { name: "OpenAI", model: "gpt-6.2-sol", effort: "low", routerModel: "gpt-6-luna" },
   anthropic: { name: "Anthropic", model: "claude-sonnet-5-5", effort: "low", routerModel: "claude-sonnet-5-5" },
 };
 
 /** Models Navi no longer offers, and what replaces them in saved settings. */
 export const RETIRED_MODELS: Record<string, string> = {
-  "gpt-6-sol": "gpt-6.1-sol",
+  "gpt-6-sol": "gpt-6.2-sol",
+  "gpt-6.1-sol": "gpt-6.2-sol",
+  "gpt-6-astra": "gpt-6.3-astra",
   "claude-sonnet-5": "claude-sonnet-5-5",
   "claude-haiku-4-5": "claude-sonnet-5-5",
 };

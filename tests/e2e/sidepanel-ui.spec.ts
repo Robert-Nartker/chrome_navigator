@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { installFakeRecognizer } from "./fake-speech";
-import { CHROMIUM, startServer } from "./helpers";
+import { CHROMIUM, startServer, unmarked } from "./helpers";
 
 const DIST = path.resolve("dist");
 const SCREENSHOTS = path.resolve("docs/screenshots");
@@ -139,7 +139,7 @@ async function mockClaude(
   opts: { reply?: string; routed?: Record<string, string>; hold?: Promise<void> } = {},
 ) {
   await context.route("https://api.anthropic.com/**", async (route: Route) => {
-    const body = route.request().postDataJSON() as {
+    const body = unmarked(route.request().postDataJSON()) as {
       model: string;
       messages: { role: string; content: unknown }[];
       output_config?: { format?: unknown };
@@ -403,7 +403,7 @@ test.describe("threads", () => {
   async function mockChat(context: BrowserContext, opts: { slow?: string; hold?: Promise<void> } = {}) {
     const chats: Chat[] = [];
     await context.route("https://api.anthropic.com/**", async (route: Route) => {
-      const body = route.request().postDataJSON() as { model: string; messages: { role: string; content: unknown }[] };
+      const body = unmarked(route.request().postDataJSON()) as { model: string; messages: { role: string; content: unknown }[] };
       const text = (c: unknown) =>
         typeof c === "string" ? c : Array.isArray(c) ? c.map((b: { text?: string }) => b.text ?? "").join("") : "";
       const users = body.messages.filter((m) => m.role === "user").map((m) => text(m.content)).filter(Boolean);
@@ -828,7 +828,7 @@ test.describe("live caption", () => {
     // What the AI is sent.
     const asked: string[] = [];
     await context.route("https://api.anthropic.com/**", (route) => {
-      asked.push(JSON.stringify(route.request().postDataJSON()));
+      asked.push(JSON.stringify(unmarked(route.request().postDataJSON())));
       return route.fallback();
     });
     const task = (text: string) => panel.locator("#log > li.turn").filter({ hasText: text });
