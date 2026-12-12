@@ -348,6 +348,8 @@ async function runMemorySuite() {
 }
 
 async function runAgentTask(task) {
+  // Tabs an earlier run opened (a search, another site) would carry over and steer this one: close them.
+  for (const p of context.pages()) if (p !== site && p !== panel) await p.close().catch(() => undefined);
   await site.bringToFront();
   await site.goto(/^https?:/.test(task.site) ? task.site : `${base}/${task.site}`);
   await site.click("body", { position: { x: 1, y: 1 } }).catch(() => undefined);
