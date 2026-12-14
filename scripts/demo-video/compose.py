@@ -161,8 +161,10 @@ def caption(lines, a, b, y0, color="white"):
 
 # Above Navi's own caption on the page (bottom centre), so the two never overlap.
 BASE = H - 270
-timed = sorted([e for e in events if e["kind"] in ("say", "navi")], key=lambda e: e["t"]) if os.environ.get("DEMO_CAPTIONS") == "1" else []
-for i, ev in enumerate(timed):
+# What's said, in order: the voices are laid in from it (below), and labelled captions only with DEMO_CAPTIONS=1.
+timed = sorted([e for e in events if e["kind"] in ("say", "navi")], key=lambda e: e["t"])
+captioned = timed if os.environ.get("DEMO_CAPTIONS") == "1" else []
+for i, ev in enumerate(captioned):
     a = out_time(ev["t"])
     nxt = out_time(timed[i + 1]["t"]) if i + 1 < len(timed) else main_len
     if ev["kind"] == "say":
