@@ -456,7 +456,8 @@ async function setUpKokoroDevice() {
     option.disabled = true;
     option.textContent += " (not available on this computer)";
   }
-  select.value = gpu ? "webgpu" : "wasm";
+  // The processor by default, as in Navi: on some graphics chips WebGPU garbles Kokoro (see settings.ts).
+  select.value = "wasm";
   kokoro.device = select.value as KokoroDevice;
   select.addEventListener("change", () => {
     kokoro.device = select.value as KokoroDevice;

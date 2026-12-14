@@ -81,6 +81,12 @@ export interface Settings {
   speechOutput: VoiceOutput;
   /** Navi's on-device voice: a Kokoro voice, e.g. "af_heart". */
   naviVoice: string;
+  /**
+   * Where Navi's voice runs. "processor" (the default) sounds right on every computer. On some graphics chips
+   * (reported on NVIDIA, AMD and Intel) ONNX Runtime's WebGPU computes one layer of Kokoro wrong and the voice
+   * comes out quiet and garbled, so the graphics chip is a choice, not the default.
+   */
+  naviVoiceChip: "processor" | "graphics";
 }
 
 export type VoiceOutput = "navi" | "chrome";
@@ -138,6 +144,7 @@ export const DEFAULT_SETTINGS: Settings = {
   helperMinutes: 15,
   speechOutput: "navi",
   naviVoice: "af_heart",
+  naviVoiceChip: "processor",
 };
 
 /** The API key for a model's provider ("" if not set). The on-device model needs none. */
@@ -178,8 +185,8 @@ export function activeSettings(s: Settings): Settings {
 }
 
 /** Navi's on-device voice, unless system voices were chosen. */
-export function naviVoiceOf(s: Settings): { voice: string } | undefined {
-  return s.speechOutput === "chrome" ? undefined : { voice: s.naviVoice };
+export function naviVoiceOf(s: Settings): { voice: string; graphics: boolean } | undefined {
+  return s.speechOutput === "chrome" ? undefined : { voice: s.naviVoice, graphics: s.naviVoiceChip === "graphics" };
 }
 
 /**
@@ -200,6 +207,7 @@ export function normalizeSettings(raw: Partial<Settings> | undefined, mode?: AiM
   // Replaced by the on/off button, Stay awake and Start when Chrome opens.
   delete (s as { listenMode?: unknown }).listenMode;
   if (s.recognizer !== "parakeet" && s.recognizer !== "whisper" && s.recognizer !== "cohere") s.recognizer = "chrome";
+  if (s.naviVoiceChip !== "graphics") s.naviVoiceChip = "processor";
   if (s.autonomy !== "yolo") s.autonomy = "default";
   // The old default step limit (12) was too few for tasks that span several emails or pages.
   if (s.maxAgentSteps === 12) s.maxAgentSteps = 20;

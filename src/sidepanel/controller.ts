@@ -1567,6 +1567,19 @@ export class Controller {
         await this.confirm(answer ? `Told helper ${helper.id}: ${answer}` : `Cancelled helper ${helper.id}'s question`);
         return;
       }
+      case "voiceChip": {
+        const s = this.getSettings();
+        if (s.naviVoiceChip !== intent.to) await saveSettings({ naviVoiceChip: intent.to });
+        const where = intent.to === "graphics" ? "the graphics chip" : "the processor";
+        this.navi(
+          s.speechOutput === "chrome"
+            ? `Done: Navi's own voice will run on ${where}. Right now your computer's voice is speaking; Navi's own voice can be chosen in Settings, under Voice.`
+            : s.naviVoiceChip === intent.to
+              ? `My voice already runs on ${where}.`
+              : `My voice now runs on ${where}.${intent.to === "graphics" ? " If it sounds garbled, say: run your voice on the processor." : ""}`,
+        );
+        return;
+      }
       case "recognizer": {
         const now = this.getSettings().recognizer;
         const name = (r: typeof now) => (r === "chrome" ? "Chrome's recognizer" : RECOGNIZER_NAMES[r]);

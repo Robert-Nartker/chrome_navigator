@@ -537,3 +537,18 @@ describe("typos at a keyboard (the gala kiosk)", () => {
     expect(parseCommand("new convo")).toEqual({ type: "newThread" });
   });
 });
+
+describe("where Navi's voice runs", () => {
+  it("moves it to the processor when it sounds garbled, or on request", () => {
+    for (const t of ["your voice sounds garbled", "the voice is distorted", "run your voice on the processor", "use the cpu for your voice"]) {
+      expect(parseCommand(t)).toEqual({ type: "voiceChip", to: "processor" });
+    }
+  });
+  it("moves it to the graphics chip only when asked", () => {
+    for (const t of ["run your voice on the graphics chip", "use the gpu for your voice", "move your voice to the graphics card"]) {
+      expect(parseCommand(t)).toEqual({ type: "voiceChip", to: "graphics" });
+    }
+    // Not about Navi's voice.
+    expect(parseCommand("the voice actor sounds great")).not.toEqual(expect.objectContaining({ type: "voiceChip" }));
+  });
+});

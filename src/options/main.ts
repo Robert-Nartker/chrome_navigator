@@ -177,6 +177,7 @@ async function fill() {
   field<HTMLTextAreaElement>("blockedSites").value = s.blockedSites.join("\n");
   field<HTMLSelectElement>("speechOutput").value = s.speechOutput;
   field<HTMLSelectElement>("naviVoice").value = s.naviVoice;
+  field<HTMLSelectElement>("naviVoiceChip").value = s.naviVoiceChip;
   fillModeFields(s);
 }
 
@@ -221,6 +222,7 @@ form.addEventListener("submit", async (e) => {
       .filter(Boolean),
     speechOutput: field<HTMLSelectElement>("speechOutput").value as Settings["speechOutput"],
     naviVoice: field<HTMLSelectElement>("naviVoice").value,
+    naviVoiceChip: field<HTMLSelectElement>("naviVoiceChip").value === "graphics" ? "graphics" : "processor",
   });
   saved.textContent = "Saved";
   window.setTimeout(() => (saved.textContent = ""), 2000);
@@ -365,7 +367,7 @@ function testVoice() {
       lang,
       rate: Number(field<HTMLInputElement>("speechRate").value) || 1,
       volume: Number(field<HTMLInputElement>("volume").value),
-      neural: navi ? { voice: field<HTMLSelectElement>("naviVoice").value } : undefined,
+      neural: navi ? { voice: field<HTMLSelectElement>("naviVoice").value, graphics: field<HTMLSelectElement>("naviVoiceChip").value === "graphics" } : undefined,
     },
   };
 }
@@ -380,7 +382,7 @@ document.getElementById("test-voice")?.addEventListener("click", async () => {
   );
   let name = test.settings.voiceName || (await pickVoice(test.lang)) || "the default voice";
   if (test.navi) {
-    saved.textContent = "Loading Navi's voice (the first time, it downloads 92 to 326 MB)…";
+    saved.textContent = "Loading Navi's voice (the first time, it downloads it)…";
     try {
       await testSpeaker.prepareVoice();
       saved.textContent = "";

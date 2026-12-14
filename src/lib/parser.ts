@@ -72,6 +72,8 @@ export type Intent =
   | { type: "helperQuestion"; action: "read" | "answer" | "cancel"; helper?: number; option?: number; text?: string }
   /** Which recognizer hears: switch ("use Parakeet"), or say which one is on. */
   | { type: "recognizer"; to?: "chrome" | "parakeet" | "whisper" | "cohere" }
+  /** Where Navi's own voice runs: the processor (always right) or the graphics chip (garbled on some). */
+  | { type: "voiceChip"; to: "processor" | "graphics" }
   /** Moving the mouse onto something (menus that open on hover): by flag number or by name. */
   | { type: "hover"; n?: number; text?: string }
   | { type: "ack"; reply?: string }
@@ -291,6 +293,9 @@ const RULES: Rule[] = [
   // "Cohere" (co-HEER) comes back as "co here", "cohear", "coherent"…
   [/^(?:use|switch to|try|turn on)(?: the)? (?:cohere|co-? ?here|co-? ?hear|cohear|coheer|coherent|cohere transcribe)(?: recogni[sz]er| speech recognition)?$/, () => ({ type: "recognizer", to: "cohere" })],
   [/^(?:use|switch to|switch back to|go back to|try)(?: the)? chrome(?:'s|s)?(?: own)?(?: recogni[sz]er| speech recognition| speech)?$/, () => ({ type: "recognizer", to: "chrome" })],
+  // Navi's voice garbled (a graphics-chip bug): back to the processor, where it always sounds right.
+  [/^(?:your |the |navi'?s )?voice (?:sounds |is )(?:garbled|broken|distorted|weird|wrong|messed up|scrambled|robotic)$|^(?:run|put|move|switch) (?:your|the|navi'?s) voice (?:on|to) the (?:processor|cpu)$|^use the (?:processor|cpu) for (?:your|the|navi'?s) voice$/, () => ({ type: "voiceChip", to: "processor" })],
+  [/^(?:run|put|move|switch) (?:your|the|navi'?s) voice (?:on|to) the (?:graphics chip|graphics card|gpu)$|^use the (?:graphics chip|graphics card|gpu) for (?:your|the|navi'?s) voice$/, () => ({ type: "voiceChip", to: "graphics" })],
   [/^(?:which|what) (?:recogni[sz]er|speech recognition)(?: are you using| is (?:on|listening)| do you use)?$/, () => ({ type: "recognizer" })],
 
   // Talking with Navi

@@ -160,7 +160,12 @@
           </select>
           <label for="naviVoice">Navi's on-device voice</label>
           <select id="naviVoice"></select>
-          <p class="hint">Kokoro, a neural voice that runs on this computer, so replies never leave it: on the graphics chip when there is one (a 326 MB download), otherwise on the processor (92 MB, a bit slower). It downloads once, the first time Navi speaks, or from the <a href="setup.html">setup page</a>.</p>
+          <label for="naviVoiceChip">Navi's on-device voice runs on</label>
+          <select id="naviVoiceChip">
+            <option value="processor">The processor (sounds right on every computer; a 92 MB download)</option>
+            <option value="graphics">The graphics chip (a little quicker; a 326 MB download)</option>
+          </select>
+          <p class="hint">Kokoro, a neural voice that runs on this computer, so replies never leave it. It downloads once, the first time Navi speaks, or from the <a href="setup.html">setup page</a>. On some graphics chips it sounds quiet and garbled (a bug in the library that runs it there): if so, choose the processor.</p>
           <div class="row">
             <div>
               <label for="voiceName">System voice (while Navi's voice downloads, or if chosen above)</label>

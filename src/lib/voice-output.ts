@@ -59,13 +59,18 @@ export interface VoiceSettings {
   voiceName: string;
   lang: string;
   volume: number;
-  /** When set, Navi's on-device voice (downloaded the first time; Chrome's voice speaks until it's ready). */
-  neural?: { voice: string };
+  /**
+   * When set, Navi's on-device voice (downloaded the first time; Chrome's voice speaks until it's ready),
+   * on the graphics chip only if `graphics` (and there is one), else on the processor.
+   */
+  neural?: { voice: string; graphics?: boolean };
 }
 
 /** Navi's on-device voice, and how its download is going. */
 interface NeuralEntry {
   voice: NeuralModule.NeuralVoice | null;
+  /** Asked to run on the graphics chip. */
+  graphics: boolean;
   state: "loading" | "ready" | "failed";
   /** When a failed download may be tried again. */
   retryAt: number;
@@ -134,8 +139,9 @@ export class Speaker implements Voice {
     this.speaking = true;
     this.lastSaid = clean;
     const voice = this.getVoice();
-    // System voices were chosen: unload Navi's own voice rather than keep its model in memory.
-    if (!voice.neural && this.neural) {
+    // System voices were chosen, or Navi's voice moved between the processor and the graphics chip: unload the
+    // model it has (the other one loads when next needed).
+    if (this.neural && this.neural.state !== "loading" && (!voice.neural || !!voice.neural.graphics !== this.neural.graphics)) {
       this.neural.voice?.dispose();
       this.neural = null;
     }
@@ -182,7 +188,7 @@ export class Speaker implements Voice {
     if (current && (current.state !== "failed" || Date.now() < current.retryAt)) return current;
     let settle = () => {};
     const settled = new Promise<void>((resolve) => (settle = resolve));
-    const entry: NeuralEntry = { voice: null, state: "loading", retryAt: 0, settled };
+    const entry: NeuralEntry = { voice: null, graphics: !!this.getVoice().neural?.graphics, state: "loading", retryAt: 0, settled };
     this.neural = entry;
     void this.loadNeural(entry).finally(settle);
     return entry;
@@ -236,7 +242,7 @@ export class Speaker implements Voice {
     }, 1500);
     try {
       const neural = await loadModule<typeof NeuralModule>("voice/neural.js");
-      entry.voice = neural.createNeuralVoice(await neural.hasWebGpu());
+      entry.voice = neural.createNeuralVoice(entry.graphics && (await neural.hasWebGpu()));
       // Warmed up in the chosen voice, so the first reply doesn't also wait for that.
       await entry.voice.load(() => undefined, this.getVoice().neural?.voice);
       entry.state = "ready";

@@ -1,4 +1,5 @@
-// Navi's on-device voice: Kokoro, on the graphics chip (WebGPU) when there is one, otherwise on the CPU. It
+// Navi's on-device voice: Kokoro, on the processor (WebAssembly), or on the graphics chip (WebGPU) when the user
+// chooses it: on some graphics chips ONNX Runtime's WebGPU garbles one of its layers (see settings.ts). It
 // uses the voice lab's engine, and is built as its own ES module (voice/neural.js) that Navi's background
 // page imports the first time it speaks, so the speech libraries (several MB) never load anywhere else.
 

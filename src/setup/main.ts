@@ -119,7 +119,7 @@ naviVoiceButton.addEventListener("click", async () => {
     voiceName: s.voiceName,
     lang: s.lang,
     volume: s.volume,
-    neural: { voice: s.naviVoice },
+    neural: { voice: s.naviVoice, graphics: s.naviVoiceChip === "graphics" },
   }));
   naviVoiceButton.disabled = true;
   naviVoiceResult.className = "";

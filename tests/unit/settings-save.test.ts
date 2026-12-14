@@ -35,3 +35,16 @@ describe("saving each mode's own settings", () => {
     expect(normalizeSettings({ ...stored, openaiKey: "sk" })).toMatchObject({ subagentModel: "claude-sonnet-5-5", subagentEffort: "medium" });
   });
 });
+
+describe("where Navi's voice runs", () => {
+  it("is the processor unless the graphics chip was chosen, for new and saved settings alike", async () => {
+    const { naviVoiceOf } = await import("../../src/lib/settings");
+    expect(normalizeSettings({}).naviVoiceChip).toBe("processor");
+    expect(normalizeSettings({ naviVoiceChip: "gpu" } as never).naviVoiceChip).toBe("processor");
+    const graphics = normalizeSettings({ naviVoiceChip: "graphics" });
+    expect(graphics.naviVoiceChip).toBe("graphics");
+    expect(naviVoiceOf(graphics)).toEqual({ voice: "af_heart", graphics: true });
+    expect(naviVoiceOf(normalizeSettings({}))).toEqual({ voice: "af_heart", graphics: false });
+    expect(naviVoiceOf(normalizeSettings({ speechOutput: "chrome" }))).toBeUndefined();
+  });
+});

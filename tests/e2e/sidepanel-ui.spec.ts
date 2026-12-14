@@ -1591,3 +1591,16 @@ test.describe("how soon Navi acts", () => {
     await expect(turns.last().locator("li.user")).toHaveText(/type hello/, { timeout: 2000 });
   });
 });
+
+test("Navi's voice runs on the processor unless the graphics chip is chosen, and “your voice sounds garbled” moves it back", async ({ panel }) => {
+  const chip = () => panel.evaluate(async () => ((await chrome.storage.local.get("settings")).settings as { naviVoiceChip?: string } | undefined)?.naviVoiceChip);
+  const reply = panel.locator("#log li.navi .text").last();
+  await run(panel, "run your voice on the graphics chip");
+  await expect(reply).toHaveText("My voice now runs on the graphics chip. If it sounds garbled, say: run your voice on the processor.");
+  await expect.poll(chip).toBe("graphics");
+  await run(panel, "your voice sounds garbled");
+  await expect(reply).toHaveText("My voice now runs on the processor.");
+  await expect.poll(chip).toBe("processor");
+  await run(panel, "run your voice on the processor");
+  await expect(reply).toHaveText("My voice already runs on the processor.");
+});

@@ -2,6 +2,11 @@
 
 What changed in Navi, newest first. Planned work is in [ROADMAP.md](ROADMAP.md); when a roadmap item ships, it moves here.
 
+## 2026-12-14
+
+- **Navi's voice runs on the processor by default.** A tester on a Windows laptop with an NVIDIA graphics chip heard Navi's voice quiet and garbled, while the computer's own voices were fine. It's a known bug in ONNX Runtime's WebGPU: one layer of Kokoro's audio decoder (the upsampling ConvTranspose) comes out wrong on some graphics chips (reports cover NVIDIA, AMD and Intel), so every sample is off though the length is right; the processor version is correct. It didn't reproduce on Chromium's software graphics chip, where both versions say the test sentence word for word, so it depends on the real hardware. Navi's voice now runs on the processor everywhere (a 92 MB download instead of 326 MB; fast enough for its short replies), and the graphics chip is a choice in Settings → Voice or by voice ("run your voice on the graphics chip"). "Your voice sounds garbled" (also "distorted", "broken") moves it back to the processor. The voice lab starts on the processor too.
+- **The demo video has its voices again.** Turning the extra subtitles off (December 11) also dropped the voices the editor lays in from the same list, so the website's video had only Navi's chimes. Fixed and re-edited; the site loads the new file rather than a cached silent copy.
+
 ## 2026-12-12
 
 - **Push to talk: pressing the key again sends the command.** People use push to talk like a walkie-talkie: press, talk, press again to send. Navi treated the second press as "never mind", so a command still being finished (a pause not yet over, words the recognizer was holding) was thrown away; at the gala, a judge trying Navi lost commands this way. Now a second press after you've started talking ends the phrase there and runs it; a second press before you've said anything still cancels. Works with every recognizer (Chrome's, Parakeet, Whisper, Cohere).
