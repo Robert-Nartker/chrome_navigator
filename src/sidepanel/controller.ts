@@ -675,11 +675,15 @@ export class Controller {
           status === "downloadable" || status === "downloading"
             ? `I can't do that yet: Navi Free's on-device AI ${status === "downloading" ? "is still downloading" : "needs a one-time download, on Navi's setup page"}. Built-in commands like “open youtube” work now.`
             : `I can't do that: Navi Free's on-device AI isn't working here. ${NANO_STATUS_TEXT[status]} Built-in commands like “open youtube” still work.`;
-        this.navi(text);
+        // Said once a while; meanwhile (people talking nearby) a quiet note and the short sound.
         if (Date.now() - this.freeSaidAt > CREDIT_REPEAT_MS) {
           this.freeSaidAt = Date.now();
+          this.navi(text);
           await this.say(text);
-        } else this.speaker.sound("unknown");
+        } else {
+          this.ui.log("step", `Not a built-in command, and Navi Free's on-device AI isn't ready: ${NANO_STATUS_TEXT[status]}`);
+          this.speaker.sound("unknown");
+        }
         return { intent: "unknown" };
       }
     }

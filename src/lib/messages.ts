@@ -147,7 +147,8 @@ export type WorkerRequest =
   | {
       type: "navi:test";
       /** "wake": the push-to-talk shortcut. "asleep": on and asleep, as Start when Chrome opens leaves Navi. */
-      action: "reset" | "route" | "busy" | "ears" | "wake" | "asleep" | "memory" | "focus";
+      /** "search": where search_web searches (`text`). */
+      action: "reset" | "route" | "busy" | "ears" | "wake" | "asleep" | "memory" | "focus" | "search";
       text?: string;
       recent?: RecentCommand[];
       ears?: Extract<EarsRequest, { type: "ears:test" }>;

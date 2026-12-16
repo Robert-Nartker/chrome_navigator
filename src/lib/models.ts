@@ -88,6 +88,16 @@ export const MODEL_CATALOG: ModelInfo[] = [
     priceNote: "launch coverage (unverified), December 11, 2026",
     explicitCache: true,
   },
+  {
+    // OpenAI's model for computer use (October 26, 2026): half Sol's price.
+    id: "gpt-6.1-terra",
+    label: "GPT-6.1 Terra",
+    provider: "openai",
+    roles: ["agent"],
+    efforts: ["none", "low", "medium", "high", "xhigh"],
+    price: { input: 1, cachedInput: 0.1, cacheWrite: 1, output: 5 },
+    priceNote: "launch coverage (unverified), October 26, 2026; cached input assumed 10%",
+  },
 ];
 
 /** What Navi uses with each provider's key: a thinking-off model for quick checks, a low-reasoning one for tasks. */

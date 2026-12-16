@@ -525,3 +525,60 @@ export async function zoom(direction: "in" | "out" | "reset") {
   const next = direction === "in" ? current * 1.2 : current / 1.2;
   await chrome.tabs.setZoom(tab.id, Math.min(5, Math.max(0.25, next)));
 }
+
+/** Where search_web searches (the query goes on the end). */
+let searchUrl = "https://www.google.com/search?q=";
+
+/** Tests search a page of their own (Playwright can't stand in for a tab the extension opens itself in time). */
+export function setSearchUrlForTests(url: string) {
+  searchUrl = url;
+}
+
+export interface SearchResult {
+  title: string;
+  url: string;
+  snippet: string;
+}
+
+/**
+ * Searches the web in a background tab (the user's page stays in front) and returns the top results,
+ * so the AI picks a page in one step instead of opening and reading a results page.
+ */
+export async function searchWeb(query: string, inWindow?: number): Promise<SearchResult[]> {
+  const win = inWindow ?? (await windowId());
+  const tab = await chrome.tabs.create({ url: searchUrl + encodeURIComponent(query), active: false, ...(win !== undefined ? { windowId: win } : {}) });
+  try {
+    await waitForLoad(tab.id!, 10_000);
+    const [res] = await chrome.scripting.executeScript({ target: { tabId: tab.id! }, func: collectSearchResults });
+    return (res?.result as SearchResult[] | undefined) ?? [];
+  } finally {
+    void chrome.tabs.remove(tab.id!).catch(() => undefined);
+  }
+}
+
+/** Runs in the results page: each result is a link with a heading in it. */
+function collectSearchResults(): SearchResult[] {
+  const results: SearchResult[] = [];
+  const seen = new Set<string>();
+  for (const heading of document.querySelectorAll("a h3, a h2")) {
+    const link = heading.closest("a");
+    if (!link) continue;
+    let url: URL;
+    try {
+      url = new URL(link.href);
+      // Some results go through a redirect: /url?q=<the page>.
+      const target = url.pathname === "/url" ? (url.searchParams.get("q") ?? url.searchParams.get("url")) : null;
+      if (target) url = new URL(target);
+    } catch {
+      continue;
+    }
+    if (!/^https?:$/.test(url.protocol) || url.hostname === location.hostname || seen.has(url.href)) continue;
+    seen.add(url.href);
+    const title = (heading.textContent ?? "").replace(/\s+/g, " ").trim();
+    const block = link.closest("[data-hveid], .g, li, article") ?? link.parentElement?.parentElement;
+    const snippet = (block?.textContent ?? "").replace(/\s+/g, " ").replace(title, "").trim().slice(0, 240);
+    results.push({ title, url: url.href, snippet });
+    if (results.length >= 8) break;
+  }
+  return results;
+}

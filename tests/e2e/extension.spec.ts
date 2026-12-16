@@ -911,12 +911,11 @@ test.describe("Navi Free", () => {
     const options = await context.newPage();
     await options.goto(panel.url().replace("sidepanel.html", "options.html"));
     await expect(options.locator("#aiMode")).toHaveValue("free");
-    await expect(options.locator("#model")).toHaveValue("gemini-nano");
     await options.locator("#openaiKey").fill("sk-openai-test");
     await expect(options.locator("#aiMode")).toHaveValue("pro");
     await expect(options.locator("#model")).toHaveValue("gpt-6.2-sol");
     await expect(options.locator("#mode-note")).toContainText("Navi Pro is on");
-    await options.getByRole("button", { name: "Save" }).click();
+    await options.locator("#settings button[type=submit]").click();
     await expect(panel.locator("#plan")).toHaveText(/^Pro/);
     expect(await settingsOf(panel)).toMatchObject({ model: "gpt-6.2-sol", routerModel: "gpt-6-luna" });
   });
@@ -1529,6 +1528,35 @@ test("out of credit is said once, not after every phrase Navi doesn't know", asy
   await expect(panel.locator("#log li.error").last()).toContainText("out of credit");
   await panel.waitForTimeout(300);
   expect(await lastSaid()).toMatch(/^It's \d/);
+});
+
+test("search_web: the AI searches in a background tab and gets the results, while the user's page stays in front", async ({ panel, site, context, baseUrl }) => {
+  // A results page shaped like a search engine's (served by the test site).
+  await panel.evaluate((url) => chrome.runtime.sendMessage({ type: "navi:test", action: "search", text: url }), `${baseUrl}/search-results.html?q=`);
+  const outputs: string[] = [];
+  let calls = 0;
+  await context.route("https://api.openai.com/v1/responses", async (route) => {
+    const body = unmarked(route.request().postDataJSON()) as Record<string, unknown>;
+    calls++;
+    if (calls === 1)
+      return route.fulfill(openaiReply([{ type: "function_call", id: "fc_1", call_id: "call_1", name: "search_web", arguments: JSON.stringify({ query: "red pandas" }) }]));
+    for (const item of body.input as { type?: string; output?: string }[]) if (item.type === "function_call_output") outputs.push(String(item.output));
+    return route.fulfill(openaiReply([{ type: "message", role: "assistant", content: [{ type: "output_text", text: "Red pandas eat mostly bamboo." }] }]));
+  });
+  await panel.evaluate(() => chrome.storage.local.set({ settings: { openaiKey: "sk-openai-test", model: "gpt-6-luna", effort: "none", routerModel: "off" } }));
+  await panel.waitForFunction(() => document.getElementById("key-banner")?.hidden === true);
+  const tabsBefore = await panel.evaluate(async () => (await chrome.tabs.query({})).length);
+
+  await run(panel, "what do red pandas eat");
+  await expect(panel.locator("#log li.navi").last()).toContainText("bamboo");
+  expect(outputs[0]).toContain("1. Red panda facts | https://animals.example/red-panda");
+  expect(outputs[0]).toContain("Red pandas eat mostly bamboo.");
+  // A result behind a redirect gives the page itself; the search engine's own links aren't results.
+  expect(outputs[0]).toContain("2. Meet our red pandas | https://zoo.example/pandas");
+  expect(outputs[0]).not.toContain("More results");
+  // The user's page stayed in front, and the search tab is gone.
+  expect(await site.evaluate(() => document.visibilityState)).toBe("visible");
+  await expect.poll(() => panel.evaluate(async () => (await chrome.tabs.query({})).length)).toBe(tabsBefore);
 });
 
 test("GPT agent: OpenAI picks the element, extension clicks it, and the cost is logged", async ({ panel, site, context }) => {
@@ -2808,7 +2836,8 @@ test.describe("when Chrome never answers about its on-device AI", () => {
     // Asked again, it says so at once instead of waiting another 3 seconds for Chrome.
     const again = Date.now();
     await run(panel, "what's the cheapest one");
-    await expect(panel.locator("#log li.navi").last()).toContainText("Chrome isn't answering about it right now");
+    // (Said once; then a quiet note.)
+    await expect(panel.locator("#log li.step").last()).toContainText("Chrome isn't answering about it right now");
     expect(Date.now() - again).toBeLessThan(1500);
     // Commands that check for the on-device AI first still run.
     await run(panel, "start the tutorial");

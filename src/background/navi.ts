@@ -3,7 +3,7 @@
 // panel and the floating pill on pages are views of this, so Navi works with the panel closed.
 
 import { routeUtterance } from "../lib/router";
-import { naviWindowId, setFocusedWindowForTests, setPinnedWindow, sleep } from "../lib/browser";
+import { naviWindowId, setFocusedWindowForTests, setPinnedWindow, setSearchUrlForTests, sleep } from "../lib/browser";
 import { closePanel, openPanel, panelOpen } from "./panels";
 import { curateMemory, loadInbox, loadMemory, noteExchange } from "../lib/memory";
 import { recordMetric } from "../lib/metrics";
@@ -635,6 +635,9 @@ async function test(msg: Extract<WorkerRequest, { type: "navi:test" }>): Promise
       return loadMemory();
     case "focus":
       setFocusedWindowForTests(msg.window);
+      return true;
+    case "search":
+      setSearchUrlForTests(msg.text ?? "");
       return true;
     case "wake":
       await pushToTalk();

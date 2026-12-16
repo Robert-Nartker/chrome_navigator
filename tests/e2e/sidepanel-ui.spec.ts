@@ -291,7 +291,10 @@ test("fast commands and unrecognized ones stay compact; notes sit between cards"
   await expect(fast).toHaveAttribute("data-kind", "quick");
   await expect(fast.locator(".trace")).toBeHidden();
 
-  // No AI key and no match: the outcome is the step itself, so it shows without opening the row.
+  // No AI key, and Chrome's on-device AI can't run here: Navi says so once...
+  await run(panel, "flibbertigibbet the wobbly thing");
+  await expect(panel.locator("#log li.navi").last()).toContainText("on-device AI isn't working here");
+  // ...then no match is just the step itself, shown without opening the row.
   await run(panel, "flibbertigibbet the wobbly thing");
   const unknown = panel.locator("#log > li.turn").last();
   await expect(unknown.locator("li.navi")).toHaveCount(0);
@@ -1656,6 +1659,6 @@ test.describe("first run", () => {
     await expect(panel.locator("#log li.navi").filter({ hasText: "two-minute tour" })).toHaveCount(0);
     // Finishing keeps "Start Navi when Chrome opens" (on unless unticked) and closes the tab.
     await Promise.all([setup.waitForEvent("close"), setup.locator("#finish").click()]);
-    expect(await panel.evaluate(async () => (await chrome.storage.local.get("settings")).settings.startOnLaunch)).toBe(true);
+    expect(await panel.evaluate(async () => ((await chrome.storage.local.get("settings")).settings as { startOnLaunch?: boolean }).startOnLaunch)).toBe(true);
   });
 });

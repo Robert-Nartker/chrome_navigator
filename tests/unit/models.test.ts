@@ -30,7 +30,7 @@ describe("model catalog", () => {
   });
 
   it("offers only current-generation models", () => {
-    expect(MODEL_CATALOG.map((m) => m.id)).toEqual(["gpt-6.2-sol", "gpt-6-luna", "claude-sonnet-5-5", "claude-opus-5-5", "gemini-nano", "gpt-6.3-astra"]);
+    expect(MODEL_CATALOG.map((m) => m.id)).toEqual(["gpt-6.2-sol", "gpt-6-luna", "claude-sonnet-5-5", "claude-opus-5-5", "gemini-nano", "gpt-6.3-astra", "gpt-6.1-terra"]);
     // Saved settings on GPT-6.1 Sol or GPT-6 Astra move to their successors.
     expect(RETIRED_MODELS["gpt-6.1-sol"]).toBe("gpt-6.2-sol");
     expect(RETIRED_MODELS["gpt-6-astra"]).toBe("gpt-6.3-astra");
