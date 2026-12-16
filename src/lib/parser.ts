@@ -74,6 +74,8 @@ export type Intent =
   | { type: "recognizer"; to?: "chrome" | "parakeet" | "whisper" | "cohere" }
   /** Where Navi's own voice runs: the processor (always right) or the graphics chip (garbled on some). */
   | { type: "voiceChip"; to: "processor" | "graphics" }
+  /** Navi Free or Pro; no `to`: which one is on. */
+  | { type: "aiMode"; to?: "free" | "pro" }
   /** Moving the mouse onto something (menus that open on hover): by flag number or by name. */
   | { type: "hover"; n?: number; text?: string }
   | { type: "ack"; reply?: string }
@@ -295,6 +297,9 @@ const RULES: Rule[] = [
   [/^(?:use|switch to|switch back to|go back to|try)(?: the)? chrome(?:'s|s)?(?: own)?(?: recogni[sz]er| speech recognition| speech)?$/, () => ({ type: "recognizer", to: "chrome" })],
   // Navi's voice garbled (a graphics-chip bug): back to the processor, where it always sounds right.
   [/^(?:your |the |navi'?s )?voice (?:sounds |is )(?:garbled|broken|distorted|weird|wrong|messed up|scrambled|robotic)$|^(?:run|put|move|switch) (?:your|the|navi'?s) voice (?:on|to) the (?:processor|cpu)$|^use the (?:processor|cpu) for (?:your|the|navi'?s) voice$/, () => ({ type: "voiceChip", to: "processor" })],
+  [/^(?:switch|change|go|move|upgrade)(?: navi)? (?:to|over to) (?:navi )?pro(?: mode)?$|^(?:use|turn on|start|enable) (?:navi )?pro(?: mode)?$|^(?:switch|change|go)(?: navi)? to (?:the )?paid (?:mode|version|one)$/, () => ({ type: "aiMode", to: "pro" })],
+  [/^(?:switch|change|go|move)(?: navi)? (?:back )?(?:to|over to) (?:navi )?free(?: mode)?$|^(?:use|turn on|start|enable) (?:navi )?free(?: mode)?$|^(?:turn off|stop using|disable) (?:navi )?pro(?: mode)?$/, () => ({ type: "aiMode", to: "free" })],
+  [/^(?:am i|are you|is navi|are we)(?: (?:on|in|using))? (?:navi )?(?:free|pro)(?: mode)? or (?:navi )?(?:free|pro)(?: mode)?$|^(?:which|what) (?:ai )?(?:mode|plan|version) (?:am i|are you|is navi|are we)(?: (?:on|in|using))?$|^(?:am i|are you|is navi)(?: (?:on|in|using))? (?:navi )?(?:free|pro)(?: mode)?$/, () => ({ type: "aiMode" })],
   [/^(?:run|put|move|switch) (?:your|the|navi'?s) voice (?:on|to) the (?:graphics chip|graphics card|gpu)$|^use the (?:graphics chip|graphics card|gpu) for (?:your|the|navi'?s) voice$/, () => ({ type: "voiceChip", to: "graphics" })],
   [/^(?:which|what) (?:recogni[sz]er|speech recognition)(?: are you using| is (?:on|listening)| do you use)?$/, () => ({ type: "recognizer" })],
 
@@ -351,7 +356,7 @@ const RULES: Rule[] = [
   [/^(?:pin|pen|pinned|ping|penn|bin|been|pim|keep|lock|stick|stay|attach) (?:navi |navy |yourself |you )?(?:to |in |on |with |at )?(?:this|the current|my current|the) window$|^(?:pin|pen|pinned|ping|been|bin) (?:navi|navy|yourself|you|it) (?:here|to this(?: one)?)$|^(?:make|set) this (?:window )?(?:the |my )?navi(?:'s)? window$|^(?:(?:navi|navy|you) )?(?:work|stay|live) (?:in |on )?(?:this window|here)(?: only)?$|^use this window(?: for navi)?$|^(?:navi|navy|you) (?:stay|work) here$|^this window only$|^window (?:pin|lock) on$/, () => ({ type: "pinWindow", on: true })],
   [/^(?:unpin|un pin|on pin|and pin|unpinned|unpen|un pen|unlock|release) (?:navi|navy|yourself|you|(?:this|the|navi'?s) window)$|^(?:navi |navy )?follow me(?: around)?$|^follow (?:my|the) (?:focus|window)$|^(?:stop staying|don't stay|stop working only) in (?:this|that|one) window$|^(?:work|go) (?:in )?(?:any|every|whichever) window$|^any window$|^window (?:pin|lock) off$/, () => ({ type: "pinWindow", on: false })],
   [
-    /^(?:go to sleep|go back to sleep|back to sleep|sleep|stop listening|that's all|that is all|goodbye|good bye|bye|(?:thanks|thank you) that's all|dismiss|pause listening)$/,
+    /^(?:go to sleep|go back to sleep|back to sleep|sleep|stop listening|you can stop listening(?: now)?|that's all|that is all|goodbye|good bye|bye|(?:thanks|thank you) that's all|dismiss|pause listening)$/,
     () => ({ type: "sleep" }),
   ],
   [/^(?:help|help me|help please|what can (?:i|you) (?:say|do)|what are the commands|commands)$/, () => ({ type: "help" })],
@@ -412,7 +417,7 @@ const RULES: Rule[] = [
   [/^(mute|unmute) (?:the )?video$/, (m) => ({ type: "media", action: m[1] as MediaAction })],
 
   // History
-  [/^(?:go )?back(?: a page)?$|^(?:go to )?(?:the )?previous page$|^(?:go to )?(?:the )?last page$/, () => ({ type: "back" })],
+  [/^(?:go )?back(?: a page)?$|^(?:(?:go |take me )?(?:back )?to )?(?:the )?(?:previous|last) page$|^(?:go |take me )?back (?:one|a) page$/, () => ({ type: "back" })],
   [new RegExp(`^(?:go )?back ${N} (?:pages|times)$`), (m) => {
     const times = parseNumber(m[1]);
     return times && times > 1 && times < 20 ? { type: "backN", times } : null;
@@ -435,7 +440,7 @@ const RULES: Rule[] = [
   [/^switch back$|^(?:the )?other tab$|^(?:go |switch )?back to (?:the )?(?:other|previous|last) tab$/, () => ({ type: "switchBack" })],
   [/^how many tabs(?: do i have)?(?: open)?$/, () => ({ type: "listTabs" })],
   // A word the recognizer tacks on after it ("close this tab and", "close tab but"; bench/asr) isn't a tab's name.
-  [/^close (?:this |the |current )?tab(?: (?:and|but|is|it|so|then|now|please|uh|um|okay))?$/, () => ({ type: "closeTab" })],
+  [/^close (?:this |the |current )?tab(?: (?:and|but|is|it|so|then|now|please|uh|um|okay))?$|^close (?:this|this page|this one|the page)(?: please)?$/, () => ({ type: "closeTab" })],
   [/^(?:go to |switch to )?(?:the )?(?:next|right) tab$/, () => ({ type: "nextTab" })],
   [/^(?:go to |switch to )?(?:the )?(?:previous|left) tab$/, () => ({ type: "prevTab" })],
   [/^(?:reopen|restore|undo close|bring back)(?: (?:the )?(?:last |closed |last closed )?tab)?$/, () => ({ type: "reopenTab" })],
@@ -449,7 +454,7 @@ const RULES: Rule[] = [
     return index === null ? null : { type: "switchTab", index };
   }],
   [/^(?:switch|go back|jump) to (?:the )?(.+?)(?: tab)?$/, (m) => ({ type: "switchTab", query: m[1] })],
-  [/^(?:what|which) tabs (?:are|do i have) open$|^list (?:my |the )?tabs$|^read (?:me )?(?:my |the )?tabs$/, () => ({ type: "listTabs" })],
+  [/^(?:what|which) tabs (?:are|do i have)(?: open)?$|^list (?:my |the )?tabs$|^read (?:me )?(?:my |the )?tabs$|^(?:show|tell) me (?:my |the |all my |what )?tabs(?: i have)?(?: open)?$/, () => ({ type: "listTabs" })],
 
   // Mouse grid
   [/^(?:show |open |display |turn on )?(?:the )?(?:mouse )?grid(?: on)?$/, () => ({ type: "showGrid" })],

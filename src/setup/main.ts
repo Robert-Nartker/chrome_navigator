@@ -76,8 +76,17 @@ document.addEventListener("keydown", () => (clicked = true), { capture: true });
 function narrate(text: string) {
   if (!reading || !clicked || document.hidden) return;
   if (naviAwake) void chrome.runtime.sendMessage({ type: "navi:listen", on: true, asleep: true }).catch(() => undefined);
-  void narrator.say(text).catch(() => undefined);
+  // About how long the line takes (in case the voice never reports that it finished).
+  narratingUntil = Date.now() + text.length * 80 + 1500;
+  void narrator
+    .say(text)
+    .catch(() => undefined)
+    // Navi may still be writing down the last words for a moment after.
+    .finally(() => (narratingUntil = Date.now() + 1500));
 }
+/** Until when what Navi hears is likely the page's own voice, not the user. */
+let narratingUntil = 0;
+const narrating = () => Date.now() < narratingUntil;
 document.addEventListener("visibilitychange", () => document.hidden && narrator.stop());
 
 // ---------- Practice ----------
@@ -123,10 +132,12 @@ chrome.runtime.onMessage.addListener((msg: { type?: string; state?: EarsState; t
     const woke = msg.state.awake && !naviAwake;
     naviAwake = msg.state.awake && !msg.state.once;
     if (woke && practicing) tick("wake");
-    if (msg.state.heardAsleep && practicing) heard.textContent = `“${msg.state.heardAsleep}” (asleep: start with “Hey Navi”)`;
+    if (msg.state.heardAsleep && practicing && !narrating()) heard.textContent = `“${msg.state.heardAsleep}” (asleep: start with “Hey Navi”)`;
+    // Why nothing is happening, when Navi can't listen (no speech recognition yet, a blocked mic).
+    if (msg.state.micError && practicing) heard.textContent = `Navi can't listen yet: ${msg.state.micError}`;
   } else if (!practicing) {
     return;
-  } else if (msg.type === "ears:interim" && msg.text) {
+  } else if (msg.type === "ears:interim" && msg.text && !narrating()) {
     showHeard(msg.text, "");
   } else if (msg.type === "view:metric" && msg.metric) {
     showHeard(msg.metric.command, lastAnswer);

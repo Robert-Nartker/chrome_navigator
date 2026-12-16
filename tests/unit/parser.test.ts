@@ -11,6 +11,22 @@ describe("normalize", () => {
 describe("parseCommand fast path", () => {
   const cases: [string, object | null][] = [
     ["scroll down", { type: "scroll", direction: "down", amount: "page" }],
+    // Everyday phrasings from a break-testing pass (December 16).
+    ["go back to the last page", { type: "back" }],
+    ["take me back to the previous page", { type: "back" }],
+    ["go back to the youtube tab", { type: "switchTab", query: "youtube" }],
+    ["close this page", { type: "closeTab" }],
+    ["close this", { type: "closeTab" }],
+    ["close the recipe tab", { type: "closeNamedTab", query: "recipe", saidTab: true }],
+    ["what tabs do I have", { type: "listTabs" }],
+    ["show me my tabs", { type: "listTabs" }],
+    ["you can stop listening", { type: "sleep" }],
+    ["switch to pro", { type: "aiMode", to: "pro" }],
+    ["use navi pro", { type: "aiMode", to: "pro" }],
+    ["switch back to free", { type: "aiMode", to: "free" }],
+    ["turn off pro", { type: "aiMode", to: "free" }],
+    ["am I on free or pro", { type: "aiMode" }],
+    ["which mode am I on", { type: "aiMode" }],
     ["Scroll up a little", { type: "scroll", direction: "up", amount: "small" }],
     ["scroll down a lot", { type: "scroll", direction: "down", amount: "large" }],
     ["go to the top", { type: "scroll", direction: "top", amount: "page" }],

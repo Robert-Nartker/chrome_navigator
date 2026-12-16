@@ -877,7 +877,7 @@ test.describe("Navi Free", () => {
     await expect.poll(() => settingsOf(panel)).toMatchObject({ effort: "xhigh", model: "gpt-6.2-sol" });
     await expect(thinking.getByRole("radio", { name: "Extra high" })).toBeChecked();
     await panel.locator("#plan").click();
-    await expect(panel.locator("#plan")).toHaveText("Free");
+    await expect(panel.locator("#plan")).toHaveText("Free · Pro ready");
     await expect(thinking).toBeHidden();
     expect(await panel.evaluate(async () => ((await chrome.storage.local.get("settings")).settings as { aiMode: string }).aiMode)).toBe("free");
     await panel.locator("#plan").click();
@@ -889,7 +889,7 @@ test.describe("Navi Free", () => {
     await yolo.click();
     await expect(yolo).toHaveAttribute("aria-pressed", "true");
     await panel.locator("#plan").click();
-    await expect(panel.locator("#plan")).toHaveText("Free");
+    await expect(panel.locator("#plan")).toHaveText("Free · Pro ready");
     expect(await settingsOf(panel)).toMatchObject({ autonomy: "default", memory: false });
     await panel.locator("#plan").click();
     await expect(yolo).toHaveAttribute("aria-pressed", "true");
@@ -904,6 +904,29 @@ test.describe("Navi Free", () => {
     await options.locator("#aiMode").selectOption("pro");
     await expect(options.locator("#autonomy")).toHaveValue("yolo");
     await expect(options.locator("#effort")).toHaveValue("xhigh");
+  });
+
+  test("Free or Pro by voice: which one is on, switch, and the chip says when Pro is one step away", async ({ panel, context }) => {
+    const reply = () => panel.locator("#log li.navi .text").last();
+    await run(panel, "am I on free or pro");
+    await expect(reply()).toContainText("You're on Navi Free");
+    await expect(reply()).toContainText("Pro needs an API key");
+    // No key: Pro opens the page where it's pasted.
+    const [setup] = await Promise.all([context.waitForEvent("page"), run(panel, "switch to pro")]);
+    await expect(setup).toHaveURL(/setup\.html#ai$/);
+    await setup.close();
+    await expect(panel.locator("#plan")).toHaveText("Free");
+
+    // A key saved while Free was chosen: the chip says Pro is ready, and the voice switches.
+    await panel.evaluate(() => chrome.storage.local.set({ settings: { openaiKey: "sk-test", aiMode: "free" } }));
+    await expect(panel.locator("#plan")).toHaveText("Free · Pro ready");
+    await run(panel, "switch to pro");
+    await expect(reply()).toContainText("Navi Pro is on");
+    await expect(panel.locator("#plan")).toHaveText(/^Pro/);
+    await run(panel, "switch to free");
+    await expect(panel.locator("#plan")).toHaveText("Free · Pro ready");
+    await run(panel, "switch to free");
+    await expect(reply()).toHaveText("You're already on Navi Free.");
   });
 
   test("a first key pasted in Settings turns on Pro, though Settings showed Free", async ({ panel, context }) => {

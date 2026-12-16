@@ -214,7 +214,9 @@ function renderPlan() {
   const mode = aiModeOf(settings);
   const active = activeSettings(settings);
   button.dataset.plan = mode;
-  setText($("plan-label"), mode === "free" ? "Free" : `Pro · ${formatCost(spentToday)} today`);
+  // Free with a key saved: Pro is one click (or "switch to Pro") away, so the chip says so.
+  const proReady = mode === "free" && providersWithKeys(settings).length > 0;
+  setText($("plan-label"), mode === "free" ? (proReady ? "Free · Pro ready" : "Free") : `Pro · ${formatCost(spentToday)} today`);
   const router = active.routerModel === "off" ? "none" : modelInfo(active.routerModel).label;
   button.title =
     mode === "free"

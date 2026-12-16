@@ -52,7 +52,7 @@ import { NO_USAGE, formatCost } from "../lib/models";
 import { type GridCommand, type Intent, parseBareNumber, parseCommand, parseExact, parseGridCommand } from "../lib/parser";
 import { type RecentCommand, routeUtterance } from "../lib/router";
 import { untilAborted } from "../lib/abortable";
-import { FREE_MODEL, type Settings, isBlocked, keyFor, saveSettings } from "../lib/settings";
+import { FREE_MODEL, type Settings, aiModeOf, isBlocked, keyFor, providersWithKeys, saveSettings } from "../lib/settings";
 import { searchUrl, siteEngine } from "../lib/sites";
 import { type ThreadBook, findThread, threadTitle, threadTranscript } from "../lib/threads";
 import type { WindowPin } from "../lib/window-pin";
@@ -1627,6 +1627,32 @@ export class Controller {
         }
         this.helpers.answer(helper.id, answer);
         await this.confirm(answer ? `Told helper ${helper.id}: ${answer}` : `Cancelled helper ${helper.id}'s question`);
+        return;
+      }
+      case "aiMode": {
+        const s = this.getSettings();
+        const now = aiModeOf(s);
+        const hasKey = providersWithKeys(s).length > 0;
+        let text: string;
+        if (!intent.to) {
+          text =
+            now === "pro"
+              ? "You're on Navi Pro: I can click, type and do tasks for you, billed to your API key. Say “switch to Free” for no cost."
+              : `You're on Navi Free: commands and questions, at no cost, but I can't click or type on pages.${hasKey ? " Your key is saved: say “switch to Pro” to use it." : " Pro needs an API key, on the setup page."}`;
+        } else if (intent.to === now) {
+          text = `You're already on Navi ${now === "pro" ? "Pro" : "Free"}.`;
+        } else if (intent.to === "pro" && !hasKey) {
+          text = "Navi Pro needs an API key from OpenAI. I've opened the setup page where you paste it.";
+          await chrome.tabs.create({ url: chrome.runtime.getURL("setup.html#ai"), active: true, windowId: await naviWindowId() });
+        } else {
+          await saveSettings({ aiMode: intent.to });
+          text =
+            intent.to === "pro"
+              ? "Navi Pro is on: I can click, type and do tasks for you, billed to your API key."
+              : "Navi Free is on: no cost. I can't click or type on pages until you switch back to Pro.";
+        }
+        this.navi(text);
+        await this.say(text);
         return;
       }
       case "voiceChip": {

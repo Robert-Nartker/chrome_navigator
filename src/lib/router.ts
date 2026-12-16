@@ -23,6 +23,7 @@ const TIMEOUT_MS = 5000;
 /** Everything Navi does without an AI, one family per line (also what Navi Free can run). */
 export const BUILT_IN_COMMANDS = `scroll down / up / to the top / to the bottom (optionally "a little", "a lot"); page up / page down
 again (also "one more time"; and "a little more" after a scroll, zoom or volume change): repeats the last command
+switch to pro; switch to free; am I on free or pro
 start scrolling (auto-scroll); stop scrolling; scroll faster; scroll slower
 go back; go back <n> pages; go forward; refresh; go home (site home page); next page (pagination)
 new tab; new window; close tab (the current one); close <site or title> tab; close other tabs (also "close all tabs except this one"); duplicate tab; pin tab; next tab; previous tab; first tab; last tab; switch back; reopen closed tab; switch to tab <n>; switch to <site or title>; what tabs are open
