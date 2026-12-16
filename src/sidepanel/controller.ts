@@ -102,6 +102,14 @@ const DESCRIBE_SCREEN =
 /** The fast path couldn't do it; the AI gets a try. `message` is used if there's no AI. */
 class Unhandled extends Error {}
 
+/** How long after the AI asks something the next words are taken as the answer. */
+const ANSWER_MS = 3 * 60_000;
+/** Speech that starts like a request to a browser assistant ("play wordle", "can you open my email"). */
+const REQUEST_START =
+  /^(?:(?:hey |ok |okay )?navi,? |please |can you |could you |would you |will you |i want to |i'd like to |i wanna |let's )*(?:play|open|go to|take me|search|look up|find|show me|read|watch|put on|pull up|launch|start|close|click|scroll|type|write|reply|send|summari[sz]e|explain|check|tell me|bring up|navigate)\b\s*\S/i;
+/** How long "again" still means the last built-in command. */
+const AGAIN_MS = 2 * 60_000;
+
 /** Commands that close or clear something "reopen tab" or "undo" can't fully bring back. */
 function isDestructive(intent: Intent): boolean {
   return intent.type === "closeOtherTabs" || (intent.type === "edit" && intent.action === "clear");
@@ -173,6 +181,16 @@ export class Controller {
   private lastHearing: Hearing | undefined;
   /** What Navi showed for the command running now. */
   private turnMessage = "";
+  /**
+   * When the AI last ended its turn with a question ("Send it?", "Which one?"). The next thing said is the
+   * answer, however short ("yes", "the second one"): it goes straight to the AI, never past the router,
+   * which could take a lone "yes" for filler.
+   */
+  private questionAt = 0;
+  /** When Navi last said that Free's on-device AI isn't ready (once a while, not after every phrase). */
+  private freeSaidAt = 0;
+  /** The last built-in command that ran, for "again" and "a little more". */
+  private lastFast: { command: string; type: Intent["type"]; at: number } | null = null;
   /** Each thread's last few commands and what came of them, so the AI can answer "why did that fail?". */
   private recentByThread = new Map<string, string[]>();
   /** The same, in brief, for the router ("again", "a bit more" and other follow-ups). */
@@ -454,6 +472,9 @@ export class Controller {
     } finally {
       if (metric) {
         if (options.source === "voice" || options.source === "typed") this.tutorialSaw({ command, intent: metric.intent, path: metric.path });
+        // An AI turn that ends with a question waits for an answer; any other AI turn ends that wait.
+        if (metric.path === "ai") this.questionAt = reply && /\?["”’)]*\s*$/.test(reply) ? Date.now() : 0;
+        else if (metric.path === "fast") this.questionAt = 0;
         // The AI answered: if credit runs out again (another provider, say), that's news worth saying.
         if (metric.path === "ai") this.creditSaidAt = 0;
         const row: CommandMetric = { t: new Date().toISOString(), command, ...metric, ...hearingColumns(options.hearing) };
@@ -541,6 +562,17 @@ export class Controller {
   }
 
   /** Personal commands first, then built-in commands, then the AI. */
+
+  /** The command "again" (or "a little more") repeats, if there's one from the last couple of minutes. */
+  private againCommand(said: string): string | null {
+    const last = this.lastFast;
+    if (!last || Date.now() - last.at > AGAIN_MS) return null;
+    const t = said.toLowerCase().replace(/[.,!?]/g, "").trim();
+    if (/^(?:(?:do (?:that|it|this) |and )?again|one more time|once more|(?:do )?(?:that|it) again|same again)(?: please)?$/.test(t)) return last.command;
+    const graded = ["scroll", "zoom", "media", "fasterSlower"].includes(last.type);
+    if (graded && /^(?:(?:just )?(?:a )?(?:little|tiny|tad|touch|smidge|lot|bit)? ?(?:bit )?more|even more|keep going|further)(?: please)?$/.test(t)) return last.command;
+    return null;
+  }
   private async dispatch(command: string, signal: AbortSignal, depth: number, options: RunOptions): Promise<Outcome> {
     if (signal.aborted) throw new DOMException("Aborted", "AbortError");
 
@@ -591,6 +623,13 @@ export class Controller {
       return { intent: "listCommands" };
     }
 
+    // "Again", "one more time", and "a little more" after a scroll, zoom or volume change: the last
+    // built-in command once more, without asking the router (which took a lone "again" for filler).
+    const again = this.againCommand(command);
+    if (again) {
+      this.ui.log("step", `Again: “${again}”`);
+      return this.dispatch(again, signal, depth + 1, { ...options, routed: true });
+    }
     const intent = parseCommand(command);
     // A command the router reconstructed from loose (possibly misheard) speech never closes other tabs or
     // clears a field on its own: the user confirms by saying it plainly. (One closed tab is one "reopen
@@ -605,6 +644,7 @@ export class Controller {
     if (intent) {
       try {
         await this.execute(intent);
+        if (!isDestructive(intent)) this.lastFast = { command, type: intent.type, at: Date.now() };
         return { intent: intent.type };
       } catch (err) {
         if (!(err instanceof Unhandled)) throw err;
@@ -630,8 +670,16 @@ export class Controller {
     if (settings.model === FREE_MODEL) {
       const status = await nanoStatusRemote();
       if (status !== "available") {
-        this.ui.log("step", `Not a built-in command, and Navi Free's on-device AI isn't ready: ${NANO_STATUS_TEXT[status]}`);
-        this.speaker.sound("unknown");
+        // Said, not just a sound: otherwise a request just seems to do nothing.
+        const text =
+          status === "downloadable" || status === "downloading"
+            ? `I can't do that yet: Navi Free's on-device AI ${status === "downloading" ? "is still downloading" : "needs a one-time download, on Navi's setup page"}. Built-in commands like “open youtube” work now.`
+            : `I can't do that: Navi Free's on-device AI isn't working here. ${NANO_STATUS_TEXT[status]} Built-in commands like “open youtube” still work.`;
+        this.navi(text);
+        if (Date.now() - this.freeSaidAt > CREDIT_REPEAT_MS) {
+          this.freeSaidAt = Date.now();
+          await this.say(text);
+        } else this.speaker.sound("unknown");
         return { intent: "unknown" };
       }
     }
@@ -644,7 +692,13 @@ export class Controller {
     // noise. Typed messages go straight to the main model: typing is for questions, chat and tasks.
     let routerMs: number | undefined;
     let routerCostUsd: number | undefined;
-    if (voice && settings.routerModel !== "off" && keyFor(settings, settings.routerModel) && !options.routed && !intent) {
+    const answering = voice && !intent && Date.now() - this.questionAt < ANSWER_MS;
+    if (answering) {
+      // One answer per question: noise later on goes past the router as usual.
+      this.questionAt = 0;
+      this.ui.log("step", "An answer to Navi's question");
+    }
+    if (voice && !answering && settings.routerModel !== "off" && keyFor(settings, settings.routerModel) && !options.routed && !intent) {
       const t0 = performance.now();
       this.ui.setWorking(true, "Understanding…");
       const routed = await routeUtterance(
@@ -678,6 +732,10 @@ export class Controller {
           throw err;
         });
         if (fastPath) return { ...fastPath, routerMs, routerCostUsd };
+      } else if (decision.route === "ignore" && settings.routerModel === FREE_MODEL && REQUEST_START.test(command)) {
+        // The on-device router is small and drops plain requests ("play wordle"): one that starts like a
+        // request goes to the AI, which answers either way.
+        this.ui.log("step", `Not ignored: “${command}” sounds like a request · ${routerMs} ms`);
       } else if (decision.route === "ignore") {
         // Not understood (or not meant for Navi): the short "didn't work" sound, so the user knows it
         // failed, and when. Asleep, chatter never gets this far.

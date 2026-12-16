@@ -3,112 +3,234 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Set up Navi</title>
+    <title>Welcome to Navi</title>
     <link rel="stylesheet" href="shared.css" />
     <style>
-      main { counter-reset: step; }
-      .page .card { position: relative; padding-left: 54px; }
-      .card h2 { counter-increment: step; }
-      /* Step numbers in small rings, beside the heading. */
-      .card h2::before {
-        content: counter(step);
-        position: absolute; left: 18px; top: 15px;
-        display: grid; place-items: center; width: 22px; height: 22px;
-        border: 1px solid var(--border-strong); border-radius: 50%;
-        color: var(--muted); font: 500 11px/1 var(--mono);
-      }
-      .card p { margin: 6px 0; color: var(--muted); }
-      .card p:last-child { margin-bottom: 0; }
-      .card button { margin-top: 8px; }
-      .meter { height: 4px; border-radius: 2px; background: var(--surface); overflow: hidden; margin-top: 12px; }
+      body.onboarding { min-height: 100vh; margin: 0; background: var(--canvas); }
+      .top { display: flex; align-items: center; gap: 12px; max-width: 640px; margin: 0 auto; padding: 20px 20px 0; }
+      .top .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+      .top .progress { flex: 1; display: flex; gap: 6px; justify-content: center; margin: 0; padding: 0; list-style: none; }
+      .top .progress li { width: 28px; height: 4px; border-radius: 2px; background: var(--border-strong); }
+      .top .progress li.done { background: var(--accent); }
+      .top .progress li.current { background: var(--accent); opacity: 0.55; }
+      #read-aloud { margin: 0; font-size: 12.5px; padding: 4px 10px; }
+      .steps { max-width: 640px; margin: 0 auto; padding: 28px 20px 48px; }
+      .step { display: none; }
+      .step.shown { display: block; animation: rise 0.25s ease-out; }
+      @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+      @media (prefers-reduced-motion: reduce) { .step.shown { animation: none; } }
+      .count { margin: 0 0 6px; color: var(--muted); font: 500 12px/1 var(--mono); letter-spacing: 0.02em; }
+      .step h1, .step h2 { margin: 0 0 10px; font-size: 28px; line-height: 1.2; letter-spacing: -0.01em; outline: none; }
+      .step .lead { margin: 0 0 18px; color: var(--muted); font-size: 16px; line-height: 1.5; }
+      .step p { line-height: 1.5; }
+      .step .hint { color: var(--muted); font-size: 13px; }
+      button.big { font-size: 15px; padding: 10px 20px; border-radius: 8px; }
+      .nav { display: flex; gap: 10px; align-items: center; margin-top: 28px; }
+      .nav .spacer { flex: 1; }
+      .nav .back { background: none; border-color: transparent; color: var(--muted); }
+      .says { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 22px; padding: 0; list-style: none; }
+      .says li { padding: 6px 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--elevated); font-size: 13.5px; }
+      .box { margin-top: 14px; padding: 16px 18px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--elevated); }
+      .box h3 { margin: 0 0 4px; font-size: 15px; }
+      .box p { margin: 4px 0; color: var(--muted); }
+      .box button { margin-top: 10px; }
+      .badge { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: var(--surface); color: var(--muted); font: 500 11px/1.6 var(--font); vertical-align: 2px; }
+      .meter { height: 8px; border-radius: 4px; background: var(--surface); overflow: hidden; margin-top: 16px; }
       .meter div { height: 100%; width: 0; background: var(--accent); transition: width 0.08s; }
+      .ok { color: var(--good); }
+      .err { color: var(--bad); }
+      /* Practice: three things to say, ticked off as Navi hears them. */
+      .practice { margin: 0; padding: 0; list-style: none; counter-reset: try; }
+      .practice li { display: flex; gap: 14px; align-items: flex-start; margin-top: 10px; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--elevated); }
+      .practice li::before { counter-increment: try; content: counter(try); flex: none; display: grid; place-items: center; width: 26px; height: 26px; border: 1px solid var(--border-strong); border-radius: 50%; color: var(--muted); font: 500 12px/1 var(--mono); }
+      .practice li.done::before { content: "✓"; border-color: var(--good); background: var(--good); color: var(--bg); }
+      .practice li.next { border-color: var(--accent); }
+      .practice b { display: block; font-size: 17px; }
+      .practice span { color: var(--muted); font-size: 13.5px; }
+      .heard { margin-top: 16px; padding: 12px 16px; border-radius: var(--radius-lg); background: var(--surface); min-height: 22px; }
+      .heard .label { display: block; margin-bottom: 2px; color: var(--muted); font: 500 11px/1.4 var(--mono); text-transform: uppercase; letter-spacing: 0.04em; }
       /* Connect an AI: provider switch, key field and button on one row. */
       .provider { display: inline-grid; grid-template-columns: 1fr 1fr; gap: 2px; margin-top: 10px; padding: 2px; border-radius: 7px; background: var(--surface); }
       .provider label { position: relative; display: flex; justify-content: center; margin: 0; padding: 3px 12px; border-radius: 5px; color: var(--muted); font-size: 12.5px; cursor: pointer; white-space: nowrap; }
       .provider input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
       .provider label:has(input:checked) { background: var(--raised); color: var(--text); box-shadow: 0 0 0 1px var(--border), var(--shadow); }
       .provider label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+      #ai-key-label { display: block; margin: 12px 0 4px; font-size: 13px; }
+      #free-result.warn { color: var(--warn); }
       .key-row { display: flex; gap: 8px; }
-      .key-row input { flex: 1; font-family: var(--mono); font-size: 12px; }
+      .key-row input { flex: 1; min-width: 0; font-family: var(--mono); font-size: 12px; }
       .key-row button { margin-top: 0; flex: none; }
       #ai-result { margin-top: 10px; }
       #ai-result.ok { color: var(--text); }
       #ai-result .models { display: block; margin-top: 2px; color: var(--muted); font-weight: 400; }
       #ai-warning { color: var(--warn); }
-      .option { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
-      .option h3 { margin: 0; font-size: 13px; font-weight: 600; }
-      .option h3 .hint { font-weight: 400; }
       #free-result.ok { color: var(--good); }
+      /* How to talk to Navi. */
+      .tips { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+      .tips li { display: flex; gap: 12px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--elevated); line-height: 1.45; }
+      .tips li .mark { flex: none; width: 20px; font-weight: 700; text-align: center; }
+      .tips li.do .mark { color: var(--good); }
+      .tips li.dont .mark { color: var(--bad); }
+      .tips li span { color: var(--muted); }
+      .tips li b { color: var(--text); font-weight: 600; }
+      .keys { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; margin: 14px 0 0; align-items: baseline; }
+      .keys dt { white-space: nowrap; }
+      .keys dd { margin: 0; color: var(--muted); }
+      .check { display: flex; gap: 10px; align-items: flex-start; margin-top: 16px; }
+      .check input { margin-top: 3px; }
+      .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
     </style>
   </head>
-  <body class="page">
-    <header class="page-header">
-      <img src="icons/icon48.png" width="28" height="28" alt="" />
-      <div>
-        <h1>Set up Navi</h1>
-        <p class="lead">Navigate Chrome with your voice. This takes about a minute.</p>
-      </div>
-    </header>
-    <main>
-      <section class="card">
-        <h2>Allow the microphone</h2>
-        <p>Chrome only lets extensions ask for the microphone from a normal tab like this one, so Navi asks once here.</p>
-        <button id="grant" class="primary">Allow microphone</button>
-        <p id="mic-result" role="status" aria-live="polite"></p>
-        <div class="meter" aria-hidden="true"><div id="level"></div></div>
+  <body class="onboarding">
+    <div class="top">
+      <span class="brand"><img src="icons/icon48.png" width="24" height="24" alt="" />Navi</span>
+      <ol class="progress" id="progress" aria-hidden="true"></ol>
+      <button id="read-aloud" type="button" aria-pressed="true" title="Navi reads each step out loud">Read aloud: on</button>
+    </div>
+
+    <main class="steps">
+      <section class="step" id="welcome" data-say="Hi! I help you use Chrome by talking. Setting me up takes about two minutes. Press Get started.">
+        <h1 tabindex="-1">Use Chrome by talking.</h1>
+        <p class="lead">Navi is a voice assistant for your browser. Say its name, then what you want, in your own words.</p>
+        <ul class="says" aria-label="Things you can say">
+          <li>“Hey Navi, open YouTube”</li>
+          <li>“scroll down”</li>
+          <li>“read this page to me”</li>
+          <li>“what's this article about?”</li>
+          <li>“reply to Sarah that I'm running late”</li>
+        </ul>
+        <button class="primary big" data-next>Get started</button>
+        <p class="hint">About two minutes. Navi hears you on this computer: your voice isn't sent anywhere.</p>
       </section>
 
-      <section class="card" id="ai">
-        <h2>Choose Navi Free or Pro</h2>
-        <p>Built-in commands (scrolling, tabs, opening sites, “click 5”, the grid) always work, in both.</p>
-        <div class="option">
-          <h3>Free <span class="hint">runs on this computer, no cost</span></h3>
-          <p>Chat, questions about the page, and your own voice commands that chain built-in ones, with Chrome's built-in Gemini Nano. It can't click or type on pages.</p>
+      <section class="step" id="mic" data-say="First, I need to hear you. Press Allow microphone, then choose Allow when Chrome asks.">
+        <p class="count"></p>
+        <h2 tabindex="-1">First, let Navi hear you</h2>
+        <p class="lead">Press the button, then choose <b>Allow</b> when Chrome asks to use your microphone.</p>
+        <button id="grant" class="primary big">Allow microphone</button>
+        <p id="mic-result" role="status" aria-live="polite"></p>
+        <div class="meter" aria-hidden="true"><div id="level"></div></div>
+        <div class="nav">
+          <button class="back" data-back>Back</button>
+          <span class="spacer"></span>
+          <button id="mic-next" data-next>Skip for now</button>
+        </div>
+      </section>
+
+      <section class="step" id="speech" data-say="Next, two free downloads, so I can understand you and talk back, all on this computer.">
+        <p class="count"></p>
+        <h2 tabindex="-1">Get Navi's ears and voice</h2>
+        <p class="lead">Two free, one-time downloads, so Navi understands you and talks back right on this computer.</p>
+        <button id="get-ready" class="primary big">Download both</button>
+        <div class="box">
+          <h3>Speech recognition <span class="badge">Chrome's, on this computer</span></h3>
+          <p>Understands what you say without sending audio anywhere.</p>
+          <button id="ondevice">Download</button>
+          <p id="ondevice-result" role="status" aria-live="polite"></p>
+        </div>
+        <div class="box">
+          <h3>Navi's voice <span class="badge">92 MB</span></h3>
+          <p>A natural voice for Navi's answers. Until it's ready, your computer's own voice speaks.</p>
+          <button id="navi-voice">Download</button>
+          <p id="navi-voice-result" role="status" aria-live="polite"></p>
+        </div>
+        <div class="nav">
+          <button class="back" data-back>Back</button>
+          <span class="spacer"></span>
+          <button data-next>Next</button>
+        </div>
+      </section>
+
+      <section class="step" id="practice" data-say="Now let's practice. Say the three things on the screen, out loud. I'll tick each one off.">
+        <p class="count"></p>
+        <h2 tabindex="-1">Try it: say these out loud</h2>
+        <p class="lead">Navi is listening. Each one gets a tick when Navi hears it.</p>
+        <ol class="practice" id="practice-list">
+          <li data-practice="wake"><div><b>“Hey Navi”</b><span>Wakes Navi up. You'll hear a soft chime.</span></div></li>
+          <li data-practice="time"><div><b>“What time is it?”</b><span>Navi answers out loud.</span></div></li>
+          <li data-practice="sleep"><div><b>“Go to sleep”</b><span>Navi stops taking commands until you say “Hey Navi” again.</span></div></li>
+        </ol>
+        <div class="heard" aria-live="polite"><span class="label">Navi heard</span><span id="heard">Nothing yet. Speak up.</span></div>
+        <p id="practice-result" class="hint" role="status" aria-live="polite"></p>
+        <p class="hint">Nothing happening? Check that the microphone step says it's allowed. In a noisy room, press <kbd>Ctrl</kbd> <kbd>Space</kbd> and say just the command.</p>
+        <div class="nav">
+          <button class="back" data-back>Back</button>
+          <span class="spacer"></span>
+          <button id="practice-next" data-next>Skip</button>
+        </div>
+      </section>
+
+      <section class="step" id="ai" data-say="Commands like those are always free. For questions and bigger tasks, I use an AI. Choose Free or Pro, or skip this for now.">
+        <p class="count"></p>
+        <h2 tabindex="-1">Questions and bigger tasks</h2>
+        <p class="lead">Commands like the ones you tried are always free. For questions (“what's this page about?”) and tasks (“reply to Sarah that I'm running late”), Navi uses an AI. You can change this any time.</p>
+        <div class="box">
+          <h3>Navi Free <span class="badge">no cost, on this computer</span></h3>
+          <p>Answers questions about the page and chats, with Chrome's built-in AI. It can't click or type on pages for you.</p>
           <button id="use-free">Use Navi Free</button>
           <p id="free-result" class="hint" role="status" aria-live="polite"></p>
         </div>
-        <div class="option">
-          <h3>Pro <span class="hint">your API key</span></h3>
-          <p>Everything in Free, and it clicks, types and does multi-step tasks for you. You pay the provider directly, usually a few cents an hour.</p>
-        <div class="provider" role="radiogroup" aria-label="Provider">
-          <label><input type="radio" name="provider" value="openai" checked /><span>OpenAI</span></label>
-          <label><input type="radio" name="provider" value="anthropic" /><span>Anthropic (Claude)</span></label>
+        <div class="box">
+          <h3>Navi Pro <span class="badge">your own API key</span></h3>
+          <p>Everything in Free, plus it clicks, types and does multi-step tasks for you. You pay the AI company directly: usually a few cents an hour of use.</p>
+          <div class="provider" role="radiogroup" aria-label="AI company">
+            <label><input type="radio" name="provider" value="openai" checked /><span>OpenAI</span></label>
+            <label><input type="radio" name="provider" value="anthropic" /><span>Anthropic (Claude)</span></label>
+          </div>
+          <label for="ai-key" id="ai-key-label">OpenAI API key</label>
+          <div class="key-row">
+            <input id="ai-key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-…" />
+            <button id="ai-connect" class="primary">Connect</button>
+          </div>
+          <p class="hint"><a id="ai-get-key" href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">Get an OpenAI key</a>. It's stored only in this browser profile and sent only to OpenAI.</p>
+          <p id="ai-result" role="status" aria-live="polite"></p>
+          <p id="ai-warning" class="hint" hidden></p>
         </div>
-        <label for="ai-key" id="ai-key-label">OpenAI API key</label>
-        <div class="key-row">
-          <input id="ai-key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-…" />
-          <button id="ai-connect" class="primary">Connect</button>
-        </div>
-        <p class="hint"><a id="ai-get-key" href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">Get an OpenAI key</a>. It's stored only in this browser profile and sent only to OpenAI.</p>
-        <p id="ai-result" role="status" aria-live="polite"></p>
-        <p id="ai-warning" class="hint" hidden></p>
-        </div>
-      </section>
-
-      <section class="card">
-        <h2>Download on-device speech</h2>
-        <p>Chrome recognizes your voice on this computer, so audio never leaves your laptop, even while Navi listens for its name. Navi never uses Google's cloud speech service.</p>
-        <button id="ondevice" class="primary">Download speech recognition</button>
-        <p id="ondevice-result" role="status" aria-live="polite"></p>
-        <div class="option">
-          <h3>Navi's voice <span class="hint">also on this computer, free</span></h3>
-          <p>Kokoro, a natural neural voice, on the processor (92 MB, once; the graphics chip is a choice in Settings). Until it's downloaded, your computer's system voice answers.</p>
-          <button id="navi-voice">Download Navi's voice</button>
-          <p id="navi-voice-result" role="status" aria-live="polite"></p>
+        <div class="nav">
+          <button class="back" data-back>Back</button>
+          <span class="spacer"></span>
+          <button data-next>Next</button>
         </div>
       </section>
 
-      <section class="card">
-        <h2>Say “Hey Navi”</h2>
-        <p>Navi listens in the background, so you don't need to open anything. It stays awake while you keep giving commands and goes back to sleep after two quiet minutes, or when you say “go to sleep”.</p>
-        <p>A small caption at the bottom of the page shows what it hears and says. Two shortcuts help with the panel closed:</p>
-        <p>Press <kbd>Ctrl</kbd> <kbd>Space</kbd> (<kbd>Control</kbd> <kbd>Space</kbd> on a Mac) to talk without saying its name, and again to stop. Type <kbd>navi</kbd> and a space in the address bar to type to it.</p>
-        <p>To see the full activity, click the Navi icon in the toolbar (pin it from the puzzle-piece menu) or press <kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>N</kbd>.</p>
-        <p>New to Navi? A two-minute spoken tour walks you through it by voice, no screen needed. Start it here, or say “Hey Navi, start the tutorial” any time.</p>
-        <button id="tutorial" class="primary">Start the tutorial</button>
+      <section class="step" id="tips" data-say="A few tips. Start with my name, then say what you want in plain words. One thing at a time. Say stop any time. I always ask before I send, buy or delete anything. And never say passwords out loud.">
+        <p class="count"></p>
+        <h2 tabindex="-1">How to talk to Navi</h2>
+        <ul class="tips">
+          <li class="do"><span class="mark" aria-hidden="true">✓</span><span><b>Start with “Hey Navi”</b>, then say what you want in plain words. No special phrases needed.</span></li>
+          <li class="do"><span class="mark" aria-hidden="true">✓</span><span><b>One thing at a time.</b> Wait for Navi's answer before the next request.</span></li>
+          <li class="do"><span class="mark" aria-hidden="true">✓</span><span><b>Say “stop”</b> any time: Navi stops talking and stops what it's doing.</span></li>
+          <li class="do"><span class="mark" aria-hidden="true">✓</span><span><b>Navi asks before it sends, buys or deletes anything.</b> Answer “yes” or “no”.</span></li>
+          <li class="do"><span class="mark" aria-hidden="true">✓</span><span><b>Done for now? Say “go to sleep”.</b> Navi only listens for its name until you call it again.</span></li>
+          <li class="dont"><span class="mark" aria-hidden="true">✕</span><span><b>Don't say passwords or card numbers out loud.</b> Type those yourself.</span></li>
+          <li class="dont"><span class="mark" aria-hidden="true">✕</span><span><b>Don't shout across a noisy room.</b> Sit near the computer, or press <kbd>Ctrl</kbd> <kbd>Space</kbd> and say just the command.</span></li>
+        </ul>
+        <div class="nav">
+          <button class="back" data-back>Back</button>
+          <span class="spacer"></span>
+          <button class="primary" data-next>Next</button>
+        </div>
       </section>
 
-      <p class="hint">Everything else (voice, listening, privacy, your own commands) is in <a href="options.html">settings</a>.</p>
+      <section class="step" id="done" data-say="You're all set. Pin me to Chrome's toolbar so I'm one click away. And any time, ask me for the tutorial, a two-minute spoken tour.">
+        <p class="count"></p>
+        <h2 tabindex="-1">You're all set</h2>
+        <p class="lead">Pin Navi so it's always one click away: click the puzzle piece at the top right of Chrome, then the pin next to Navi.</p>
+        <dl class="keys">
+          <dt><kbd>Ctrl</kbd> <kbd>Space</kbd></dt><dd>Talk to Navi without saying its name (<kbd>Control</kbd> <kbd>Space</kbd> on a Mac).</dd>
+          <dt><kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>N</kbd></dt><dd>Open Navi's panel: what it heard and did, and a chat box to type to it.</dd>
+          <dt>“what can I say”</dt><dd>Navi lists things to try.</dd>
+        </dl>
+        <label class="check"><input type="checkbox" id="start-on-launch" checked /><span>Start Navi when Chrome opens (asleep, listening only for its name)</span></label>
+        <div class="row" style="margin-top: 22px">
+          <button id="tutorial" class="primary big">Take the 2-minute spoken tour</button>
+          <button id="finish" class="big">Finish</button>
+        </div>
+        <p class="hint" style="margin-top: 16px">Everything else (voice, listening, privacy, your own commands) is in <a href="options.html">settings</a>.</p>
+        <div class="nav">
+          <button class="back" data-back>Back</button>
+        </div>
+      </section>
     </main>
     <script src="setup.js"></script>
   </body>

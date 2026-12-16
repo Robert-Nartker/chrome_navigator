@@ -49,7 +49,8 @@ function installFakeNano(mode: boolean | "silent") {
     if (system.startsWith("You route voice input")) {
       const heard = /Heard: "(.*)"/.exec(text)?.[1] ?? "";
       if (heard.includes("smidge")) return { route: "command", command: "scroll down" };
-      if (heard.includes("tiktok")) return { route: "ignore", command: "" };
+      // "wordle": a small router dropping a plain request, as Gemini Nano did for "play wordle".
+      if (heard.includes("tiktok") || heard.includes("wordle")) return { route: "ignore", command: "" };
       // A router that guesses the user's personal command for unclear speech (as one did in real use).
       if (/muted|the news/i.test(heard)) return { route: "command", command: "open news" };
       return { route: "agent", command: "" };
@@ -65,6 +66,7 @@ function installFakeNano(mode: boolean | "silent") {
         delete: "",
       };
     }
+    if (said.includes("wordle")) return { reply: "Opening Wordle.", run: [], save: none, delete: "" };
     if (said.includes("take me down")) return { reply: "Scrolled down, then back to the top.", run: ["scroll down", "scroll to the top"], save: none, delete: "" };
     const knows = text.includes("Article text at the bottom");
     return { reply: knows ? "It's the Navi test page, with an article at the bottom." : "I can't see the page.", run: [], save: none, delete: "" };
@@ -329,6 +331,44 @@ test("scrolls the page", async ({ panel, site }) => {
   await expect.poll(() => site.evaluate(() => scrollY)).toBeGreaterThan(100);
   await run(panel, "scroll to the top");
   await expect.poll(() => site.evaluate(() => scrollY)).toBe(0);
+});
+
+test("again and a little more repeat the last built-in command, without the router", async ({ panel, site, context }) => {
+  let routerCalls = 0;
+  await context.route("https://api.openai.com/v1/responses", (route) => {
+    routerCalls++;
+    // A router that takes a lone "again" for filler.
+    return route.fulfill(openaiReply([{ type: "message", role: "assistant", content: [{ type: "output_text", text: JSON.stringify({ route: "ignore", command: "" }) }] }]));
+  });
+  await panel.evaluate(() => chrome.storage.local.set({ settings: { openaiKey: "sk-openai-test", routerModel: "gpt-6-luna" } }));
+  await panel.waitForFunction(() => document.getElementById("key-banner")?.hidden === true);
+  const y = () => site.evaluate(() => scrollY);
+
+  await run(panel, "scroll down a little");
+  await expect.poll(y).toBeGreaterThan(20);
+  let before = await y();
+  await run(panel, "again");
+  await expect.poll(y).toBeGreaterThan(before + 20);
+  before = await y();
+  await run(panel, "a little more");
+  await expect.poll(y).toBeGreaterThan(before + 20);
+  before = await y();
+  await run(panel, "one more time.");
+  await expect.poll(y).toBeGreaterThan(before + 20);
+  expect(routerCalls).toBe(0);
+
+  // "A little more" after zooming zooms (it used to scroll).
+  const zoom = () => panel.evaluate(async () => {
+    const [tab] = (await chrome.tabs.query({})).filter((t) => t.url?.startsWith("http"));
+    return chrome.tabs.getZoom(tab.id!);
+  });
+  await run(panel, "zoom in");
+  await expect.poll(zoom).toBeGreaterThan(1);
+  const zoomed = await zoom();
+  await run(panel, "a little more");
+  await expect.poll(zoom).toBeGreaterThan(zoomed);
+  await expect(panel.locator("#log li", { hasText: "Again: “zoom in”" }).first()).toBeVisible();
+  await run(panel, "reset zoom");
 });
 
 test("types into the focused field and submits into a numbered one", async ({ panel, site }) => {
@@ -777,6 +817,9 @@ test.describe("Navi Free", () => {
     await expect.poll(() => site.evaluate(() => scrollY)).toBeGreaterThan(0);
     await run(panel, "tiktok tiktok");
     await expect(panel.locator("#log li.step").filter({ hasText: "Ignored “tiktok tiktok”" })).toHaveCount(1);
+    // A plain request the small router drops still gets an answer: never silence.
+    await run(panel, "play wordle");
+    await expect(panel.locator("#log li.navi").last()).toContainText("Opening Wordle.");
 
     // A personal command guessed for words that don't sound like it doesn't run; said loosely, it does.
     const about = new URL("about.html", site.url()).href;
@@ -861,6 +904,21 @@ test.describe("Navi Free", () => {
     await options.locator("#aiMode").selectOption("pro");
     await expect(options.locator("#autonomy")).toHaveValue("yolo");
     await expect(options.locator("#effort")).toHaveValue("xhigh");
+  });
+
+  test("a first key pasted in Settings turns on Pro, though Settings showed Free", async ({ panel, context }) => {
+    await expect(panel.locator("#plan")).toHaveText("Free");
+    const options = await context.newPage();
+    await options.goto(panel.url().replace("sidepanel.html", "options.html"));
+    await expect(options.locator("#aiMode")).toHaveValue("free");
+    await expect(options.locator("#model")).toHaveValue("gemini-nano");
+    await options.locator("#openaiKey").fill("sk-openai-test");
+    await expect(options.locator("#aiMode")).toHaveValue("pro");
+    await expect(options.locator("#model")).toHaveValue("gpt-6.2-sol");
+    await expect(options.locator("#mode-note")).toContainText("Navi Pro is on");
+    await options.getByRole("button", { name: "Save" }).click();
+    await expect(panel.locator("#plan")).toHaveText(/^Pro/);
+    expect(await settingsOf(panel)).toMatchObject({ model: "gpt-6.2-sol", routerModel: "gpt-6-luna" });
   });
 });
 
@@ -2470,6 +2528,47 @@ test("typed: a message goes straight to the main model as chat, with the tabs bu
   );
 });
 
+test("a spoken answer to Navi's question (yes) goes to the AI even when the router would ignore it", async ({ panel, context }) => {
+  const said: string[] = [];
+  let routerCalls = 0;
+  await context.route("https://api.openai.com/v1/responses", async (route) => {
+    const body = unmarked(route.request().postDataJSON()) as Record<string, unknown>;
+    if (body.text) {
+      // A router that takes a lone "yes" (or "uh huh") for chatter, as real ones sometimes do.
+      routerCalls++;
+      return route.fulfill(openaiReply([{ type: "message", role: "assistant", content: [{ type: "output_text", text: JSON.stringify({ route: "ignore", command: "" }) }] }]));
+    }
+    const input = JSON.stringify(body.input);
+    const heard = [...input.matchAll(/(?:Command|Typed message): \\"([^"\\]*)/g)].at(-1)?.[1] ?? "";
+    said.push(heard);
+    const text = heard === "yes" ? "Sent." : "I wrote: “Sounds good, see you then.” Send it?";
+    return route.fulfill(openaiReply([{ type: "message", role: "assistant", content: [{ type: "output_text", text }] }]));
+  });
+  await panel.evaluate(() =>
+    chrome.storage.local.set({ settings: { openaiKey: "sk-openai-test", model: "gpt-6.2-sol", routerModel: "gpt-6-luna" } }),
+  );
+  await panel.waitForFunction(() => document.getElementById("key-banner")?.hidden === true);
+
+  // Before any question, the router decides as usual.
+  await run(panel, "uh huh");
+  expect(routerCalls).toBe(1);
+  expect(said).toEqual([]);
+  // The AI asks a question...
+  await type(panel, "reply to Sarah that sounds good");
+  await expect(panel.locator("#log li.navi .text").last()).toContainText("Send it?");
+
+  // ...and a spoken "yes" is the answer, straight to the AI.
+  await run(panel, "yes");
+  await expect(panel.locator("#log li.navi .text").last()).toHaveText("Sent.");
+  expect(said).toEqual(["reply to Sarah that sounds good", "yes"]);
+  expect(routerCalls).toBe(1);
+
+  // One answer per question: after Navi's "Sent.", chatter goes past the router again.
+  await run(panel, "yes");
+  expect(routerCalls).toBe(2);
+  expect(said).toHaveLength(2);
+});
+
 test("memory: Navi remembers what the user says (never what a page says), uses it next time, and Settings show, edit and clear it", async ({
   panel,
   site,
@@ -2692,8 +2791,11 @@ test("no key: Navi runs Free, and says when its on-device AI isn't ready", async
   await panel.evaluate(() => chrome.storage.local.set({ settings: { model: "gpt-6.2-sol", routerModel: "gpt-6-luna" } }));
   await panel.waitForFunction(() => document.getElementById("key-banner")?.hidden === false);
   await run(panel, "which of these plans is the best deal");
-  // This test browser can't run Chrome's on-device model.
-  await expect(panel.locator("#log li.step").last()).toContainText("Navi Free's on-device AI isn't ready");
+  // This test browser can't run Chrome's on-device model: Navi says so (aloud, too), never just a sound.
+  await expect(panel.locator("#log li.navi").last()).toContainText("Navi Free's on-device AI isn't working here");
+  await expect.poll(() => panel.evaluate(() => (window as unknown as { navi: { lastSaid: Promise<string> } }).navi.lastSaid)).toContain(
+    "on-device AI",
+  );
   await expect(panel.locator("#plan")).toHaveText("Free");
   expect(calls).toBe(0);
 });
@@ -2702,11 +2804,11 @@ test.describe("when Chrome never answers about its on-device AI", () => {
   test.use({ fakeNano: "silent" });
   test("Navi Free says so and keeps working instead of hanging", async ({ panel }) => {
     await run(panel, "which of these plans is the best deal");
-    await expect(panel.locator("#log li.step").last()).toContainText("Chrome isn't answering about it right now");
+    await expect(panel.locator("#log li.navi").last()).toContainText("Chrome isn't answering about it right now");
     // Asked again, it says so at once instead of waiting another 3 seconds for Chrome.
     const again = Date.now();
     await run(panel, "what's the cheapest one");
-    await expect(panel.locator("#log li.step").last()).toContainText("Chrome isn't answering about it right now");
+    await expect(panel.locator("#log li.navi").last()).toContainText("Chrome isn't answering about it right now");
     expect(Date.now() - again).toBeLessThan(1500);
     // Commands that check for the on-device AI first still run.
     await run(panel, "start the tutorial");

@@ -93,26 +93,71 @@ class OpenAIError extends Error {
   }
 }
 
+/** Waits before another try after a transient failure: 0.6 s, then 1.8 s (or what the server asks, up to 5 s). */
+const RETRY_WAITS_MS = [600, 1800];
+
 export async function createResponse(
   apiKey: string,
   body: Record<string, unknown>,
   signal: AbortSignal,
   timeoutMs: number,
 ): Promise<OpenAIResponse> {
-  const res = await fetch(RESPONSES_URL, {
-    method: "POST",
-    headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
-    body: JSON.stringify({ store: false, ...(modelInfo(String(body.model)).explicitCache ? withCacheMarks(body) : body) }),
-    signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]),
-  });
-  if (!res.ok) {
-    const detail = ((await res.json().catch(() => null)) as { error?: { message?: string; code?: string } } | null)?.error;
+  const payload = JSON.stringify({ store: false, ...(modelInfo(String(body.model)).explicitCache ? withCacheMarks(body) : body) });
+  const deadline = AbortSignal.timeout(timeoutMs);
+  for (let attempt = 0; ; attempt++) {
+    let res: Response;
+    try {
+      res = await fetch(RESPONSES_URL, {
+        method: "POST",
+        headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
+        body: payload,
+        signal: AbortSignal.any([signal, deadline]),
+      });
+    } catch (err) {
+      if (signal.aborted) throw err;
+      if (deadline.aborted) throw new OpenAIError("OpenAI took too long to answer. Try again in a moment.", 0);
+      // A dropped connection (Wi-Fi blip, sleep): try again before giving up.
+      if (attempt < RETRY_WAITS_MS.length) {
+        await pause(RETRY_WAITS_MS[attempt], signal);
+        continue;
+      }
+      throw new OpenAIError("Couldn't reach OpenAI. Check the internet connection, then try again.", 0);
+    }
+    if (res.ok) return (await res.json()) as OpenAIResponse;
+    const detail = ((await res.json().catch(() => null)) as { error?: { message?: string; code?: string; type?: string } } | null)?.error;
     if (res.status === 401) throw new OpenAIError("OpenAI rejected the API key. Check it in Navi's settings.", 401);
     const credit = res.status === 429 || detail?.code === "insufficient_quota" ? outOfCreditMessage(`${detail?.code ?? ""} ${detail?.message ?? ""}`) : null;
     if (credit) throw new OpenAIError(credit, 429);
-    throw new OpenAIError(`OpenAI error ${res.status}: ${detail?.message ?? res.statusText}`, res.status);
+    // Busy or a hiccup on OpenAI's side: these usually pass in a second.
+    if ((res.status === 429 || res.status >= 500) && attempt < RETRY_WAITS_MS.length) {
+      const asked = Number(res.headers.get("retry-after")) * 1000;
+      await pause(Number.isFinite(asked) && asked > 0 ? Math.min(asked, 5000) : RETRY_WAITS_MS[attempt], signal);
+      continue;
+    }
+    throw new OpenAIError(openaiErrorMessage(res.status, detail), res.status);
   }
-  return (await res.json()) as OpenAIResponse;
+}
+
+function pause(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(resolve, ms);
+    signal.addEventListener("abort", () => {
+      clearTimeout(timer);
+      reject(signal.reason instanceof Error ? signal.reason : new DOMException("Aborted", "AbortError"));
+    }, { once: true });
+  });
+}
+
+/** An OpenAI error in plain words, with the details after (they're in the log for anyone debugging). */
+export function openaiErrorMessage(status: number, detail?: { message?: string; code?: string } | null): string {
+  const said = detail?.message ? ` (OpenAI said: ${detail.message.slice(0, 200)})` : "";
+  if (detail?.code === "context_length_exceeded" || /context (?:length|window)|too many tokens/i.test(detail?.message ?? ""))
+    return `This conversation got too long for the AI. Say “new thread” to start a fresh one.${said}`;
+  if (status === 429) return `OpenAI is getting too many requests from this key right now. Wait a minute and try again.${said}`;
+  if (status >= 500) return `OpenAI had a problem on its side (error ${status}). Try again in a moment.${said}`;
+  if (status === 403) return `OpenAI says this key isn't allowed to do that, often because the model needs a verified organization. Check the key's project settings at platform.openai.com.${said}`;
+  if (status === 404) return `OpenAI doesn't offer the chosen model to this key. Choose another model in Navi's settings.${said}`;
+  return `OpenAI couldn't handle that request (error ${status}).${said}`;
 }
 
 export function usageOf(response: OpenAIResponse): Usage {

@@ -485,7 +485,7 @@ async function offerTutorialOnce() {
   controller.announce(`Hi, I'm ${name}, and I'm listening. For a two-minute tour of what I can do, ${how}.`);
 }
 
-type Message = EarsEvent | WorkerRequest | { type: "navi:mic-granted" } | { type: "pill:hello" } | { type?: undefined };
+type Message = EarsEvent | WorkerRequest | { type: "navi:mic-granted"; quiet?: boolean } | { type: "pill:hello" } | { type?: undefined };
 
 function onMessage(msg: Message, sendResponse: (response?: unknown) => void, sender?: chrome.runtime.MessageSender): boolean {
   switch (msg.type) {
@@ -584,7 +584,8 @@ function onMessage(msg: Message, sendResponse: (response?: unknown) => void, sen
       return true;
     case "navi:mic-granted":
       // Setup just allowed the mic: Navi turns on, and once it hears, offers the tour.
-      offerTutorial = true;
+      // (The setup steps go on to a practice round and offer the tour at the end: "quiet".)
+      offerTutorial = !msg.quiet;
       void (worker.listening ? Promise.resolve() : setListening(true, true)).then(maybeOfferTutorial);
       return false;
     case "navi:tutorial":

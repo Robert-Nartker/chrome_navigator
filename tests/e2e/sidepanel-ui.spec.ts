@@ -1604,3 +1604,58 @@ test("Navi's voice runs on the processor unless the graphics chip is chosen, and
   await run(panel, "run your voice on the processor");
   await expect(reply).toHaveText("My voice already runs on the processor.");
 });
+
+test.describe("first run", () => {
+  test.use({ fakeMic: true, fakeSpeech: true });
+
+  test("setup goes one step at a time, and the practice round ticks off what Navi hears", async ({ panel, context, extensionId }) => {
+    const setup = await context.newPage();
+    await setup.goto(`chrome-extension://${extensionId}/setup.html`);
+    await expect(setup.getByRole("heading", { name: "Use Chrome by talking." })).toBeVisible();
+    await expect(setup.locator("#mic")).toBeHidden();
+    await setup.getByRole("button", { name: "Get started" }).click();
+
+    // Each step's heading takes focus, so a screen reader announces it.
+    const mic = setup.getByRole("heading", { name: "First, let Navi hear you" });
+    await expect(mic).toBeFocused();
+    await expect(setup.locator("#mic .count")).toHaveText("Step 1 of 6");
+    await setup.locator("#grant").click();
+    await expect(setup.locator("#mic-result")).toContainText("Microphone allowed");
+    await expect(setup.locator("#mic-next")).toHaveText("Next");
+    await setup.locator("#mic-next").click();
+    await expect(setup.getByRole("heading", { name: "Get Navi's ears and voice" })).toBeVisible();
+    await setup.locator("#speech [data-next]").click();
+
+    // Practice: wake, ask, sleep, ticked off from what Navi itself reports.
+    await expect(setup.getByRole("heading", { name: "Try it: say these out loud" })).toBeVisible();
+    await expect(setup).toHaveURL(/#practice$/);
+    await onAsleep(panel);
+    await expect(setup.locator('[data-practice="wake"]')).toHaveClass(/next/);
+    await hear(panel, "hey navi", true);
+    await expect(setup.locator('[data-practice="wake"]')).toHaveClass(/done/);
+    await expect(setup.locator('[data-practice="time"]')).toHaveClass(/next/);
+    await hear(panel, "what time is it", true);
+    await expect(setup.locator('[data-practice="time"]')).toHaveClass(/done/);
+    await expect(setup.locator("#heard")).toContainText("Navi: It's");
+    await hear(panel, "go to sleep", true);
+    await expect(setup.locator('[data-practice="sleep"]')).toHaveClass(/done/);
+    await expect(setup.locator("#practice-result")).toContainText("Perfect");
+    await expect(setup.locator("#practice-next")).toHaveText("Next");
+    await setup.locator("#practice-next").click();
+
+    await expect(setup.getByRole("heading", { name: "Questions and bigger tasks" })).toBeVisible();
+    await setup.locator("#ai [data-next]").click();
+    await expect(setup.getByRole("heading", { name: "How to talk to Navi" })).toBeVisible();
+    await setup.locator("#tips [data-back]").click();
+    await expect(setup.getByRole("heading", { name: "Questions and bigger tasks" })).toBeVisible();
+    await setup.locator("#ai [data-next]").click();
+    await setup.locator("#tips [data-next]").click();
+    await expect(setup.getByRole("heading", { name: "You're all set" })).toBeVisible();
+
+    // Setup offers the spoken tour itself, at the end: Navi didn't break into the practice to offer it.
+    await expect(panel.locator("#log li.navi").filter({ hasText: "two-minute tour" })).toHaveCount(0);
+    // Finishing keeps "Start Navi when Chrome opens" (on unless unticked) and closes the tab.
+    await Promise.all([setup.waitForEvent("close"), setup.locator("#finish").click()]);
+    expect(await panel.evaluate(async () => (await chrome.storage.local.get("settings")).settings.startOnLaunch)).toBe(true);
+  });
+});

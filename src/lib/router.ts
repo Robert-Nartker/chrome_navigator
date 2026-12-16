@@ -22,6 +22,7 @@ const TIMEOUT_MS = 5000;
 
 /** Everything Navi does without an AI, one family per line (also what Navi Free can run). */
 export const BUILT_IN_COMMANDS = `scroll down / up / to the top / to the bottom (optionally "a little", "a lot"); page up / page down
+again (also "one more time"; and "a little more" after a scroll, zoom or volume change): repeats the last command
 start scrolling (auto-scroll); stop scrolling; scroll faster; scroll slower
 go back; go back <n> pages; go forward; refresh; go home (site home page); next page (pagination)
 new tab; new window; close tab (the current one); close <site or title> tab; close other tabs (also "close all tabs except this one"); duplicate tab; pin tab; next tab; previous tab; first tab; last tab; switch back; reopen closed tab; switch to tab <n>; switch to <site or title>; what tabs are open
@@ -46,6 +47,11 @@ describe the screen (what's on it, for someone who can't see it); open settings 
 go to sleep (also "go back to sleep"); wake up; turn off (stops listening until turned back on); turn on; stop`;
 
 /** One of the last few commands and what came of it: "ran", "AI task", "ignored", "failed", "cancelled". */
+/** A long reply's start and end: a question Navi asked is usually its last words. */
+function clip(text: string): string {
+  return text.length <= 140 ? text : `${text.slice(0, 60)}…${text.slice(-70)}`;
+}
+
 export interface RecentCommand {
   said: string;
   outcome: string;
@@ -72,7 +78,7 @@ export function routerMessage(utterance: string, context: RouteContext): string 
   const recent = (context.recent ?? []).slice(-3);
   if (recent.length) {
     const one = (r: RecentCommand) =>
-      `"${r.said.slice(0, 60)}" (${r.outcome}${r.reply ? `; Navi said "${r.reply.replace(/\s+/g, " ").slice(0, 100)}"` : ""})`;
+      `"${r.said.slice(0, 60)}" (${r.outcome}${r.reply ? `; Navi said "${clip(r.reply.replace(/\s+/g, " "))}"` : ""})`;
     lines.push(`Before this: ${recent.map(one).join("; ")}`);
   }
   lines.push(`Heard: "${utterance}"`);
@@ -92,7 +98,7 @@ Choose "command" only when that one command does the whole request, keeping its 
 
 Speech recognition swaps words that sound alike, so read the text by its sound, not its spelling, and when it clearly sounds like a command, it's that command: "open new tube" is "open youtube", "close the tap" is "close tab", "flex" is "flags", "go bag" is "go back", "scroll dawn" is "scroll down". When it could be more than one command, or you'd be guessing ("those tab" could be "close tab" or "new tab"), choose "ignore": running the wrong command is worse than running none, and the user will just say it again.
 
-"Before this" lists the last few commands, what came of them, and what Navi said. Short phrases like "turn it up", "turn it to 30", "more" or "the next one" mean something only in that context: use it to decide ("the next one" after "next tab" is "next tab"; "now search for lofi" after opening YouTube is "search youtube for lofi"; "turn it to 30" or "turn out more" after a volume change is "volume 30" or "volume down"; "unflag" after "flags" is "hide flags"). When the context is something else ("turn it to 30" after asking about a game's difficulty setting), or there's no context, choose "agent": it sees the page and the conversation. Judge the new text on its own: resembling an earlier command doesn't make it one.
+"Before this" lists the last few commands, what came of them, and what Navi said. Short phrases like "turn it up", "turn it to 30", "more" or "the next one" mean something only in that context: use it to decide ("the next one" after "next tab" is "next tab"; "now search for lofi" after opening YouTube is "search youtube for lofi"; "turn it to 30" or "turn out more" after a volume change is "volume 30" or "volume down"; "unflag" after "flags" is "hide flags"). When the context is something else ("turn it to 30" after asking about a game's difficulty setting), or there's no context, choose "agent": it sees the page and the conversation. Judge the new text on its own: resembling an earlier command doesn't make it one. When Navi's last reply asked the user something ("Send it?", "Which one?"), a short answer ("yes", "yeah do it", "no", "the second one", "the blue one") is the user answering: choose "agent", never "ignore".
 
 A video's play and pause words are short and often lost. Only when "Video on the page" is given: a bare mention of the video, with no question and no other verb ("video", "the video", "here's the video", "there's a video"), is "pause" if it's playing and "play" if it's paused. A question about the video ("what's the video?", "what is this video about") is "agent".
 

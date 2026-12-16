@@ -252,9 +252,9 @@ await context.close();
 server.close();
 
 // ---- Suites ----
-/** One routing call; `before` is the last few commands, e.g. [["scroll down", "ran"]]. */
+/** One routing call; `before` is the last few commands, e.g. [["scroll down", "ran"]], and what Navi said back. */
 async function routeOnce(heard, before = []) {
-  const recent = before.map(([said, outcome]) => ({ said, outcome }));
+  const recent = before.map(([said, outcome, reply]) => ({ said, outcome, ...(reply ? { reply } : {}) }));
   return Promise.race([
     panel.evaluate(([t, r]) => window.navi.route(t, r), [heard, recent]),
     new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 20_000)),

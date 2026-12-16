@@ -152,6 +152,19 @@ field<HTMLSelectElement>("aiMode").addEventListener("change", async () => {
   if (field<HTMLSelectElement>("aiMode").value === mode) fillModeFields(normalizeSettings(s, mode));
 });
 
+// A first key turns on Pro: pasting a key and pressing Save with "Free" still chosen (as it is with no
+// key) used to keep Navi on Free, so people paid for a key and never used it.
+for (const id of ["openaiKey", "apiKey"] as const) {
+  field<HTMLInputElement>(id).addEventListener("input", async () => {
+    const typed = field<HTMLInputElement>(id).value.trim();
+    const s = normalizeSettings(await stored);
+    if (!typed || providersWithKeys(s).length || field<HTMLSelectElement>("aiMode").value === "pro") return;
+    field<HTMLSelectElement>("aiMode").value = "pro";
+    fillModeFields(normalizeSettings({ ...(await stored), [id]: typed }, "pro"));
+    document.getElementById("mode-note")!.textContent = "With a key, Navi Pro is on. Press Save. (You can still choose Free here.)";
+  });
+}
+
 async function fill() {
   const s = normalizeSettings(await stored);
   field<HTMLSelectElement>("aiMode").value = aiModeOf(s);

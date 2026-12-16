@@ -122,6 +122,25 @@ const sessions = new Map<string, Promise<LanguageModelSession>>();
  * chip). After this long without a request they're closed, so Chrome can unload it.
  */
 const NANO_IDLE_MS = 3 * 60_000;
+/**
+ * Gemini Nano sometimes never answers (a busy or sleeping graphics chip, a Chrome hiccup). Without a
+ * limit, Navi would sit at "Thinking…" forever and the user would hear nothing at all.
+ */
+const NANO_START_MS = 60_000;
+const NANO_ANSWER_MS = 45_000;
+const SLOW = "Navi Free's on-device AI didn't answer in time. Try again in a moment; if it keeps happening, restarting Chrome usually fixes it.";
+
+/** `work`, or an error once `ms` pass (calling `onTimeout`, say to stop the work). */
+function within<T>(work: Promise<T>, ms: number, onTimeout?: () => void): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      onTimeout?.();
+      reject(new Error(SLOW));
+    }, ms);
+  });
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
+}
 let idleTimer: ReturnType<typeof setTimeout> | undefined;
 
 /** Closes Navi's Gemini Nano sessions, so Chrome can unload the model. */
@@ -139,11 +158,16 @@ export async function runNano(req: NanoRequest): Promise<string> {
   const key = `${req.image ? "image" : "text"}\n${req.system}`;
   let base = sessions.get(key);
   if (!base) {
-    base = lm.create({ ...OPTIONS(!!req.image), initialPrompts: [{ role: "system", content: req.system }] });
+    const creating = lm.create({ ...OPTIONS(!!req.image), initialPrompts: [{ role: "system", content: req.system }] });
+    base = within(creating, NANO_START_MS);
     sessions.set(key, base);
-    base.catch(() => sessions.delete(key));
+    base.catch(() => {
+      sessions.delete(key);
+      // A session that arrives after all is closed, so the model can still unload.
+      void creating.then((late) => late.destroy()).catch(() => undefined);
+    });
   }
-  const session = await (await base).clone();
+  const session = await within(base.then((b) => b.clone()), NANO_START_MS);
   try {
     const input = req.image
       ? [
@@ -156,7 +180,12 @@ export async function runNano(req: NanoRequest): Promise<string> {
           },
         ]
       : req.text;
-    return await session.prompt(input, req.schema ? { responseConstraint: req.schema } : undefined);
+    const stop = new AbortController();
+    return await within(
+      session.prompt(input, { ...(req.schema ? { responseConstraint: req.schema } : {}), signal: stop.signal }),
+      NANO_ANSWER_MS,
+      () => stop.abort(),
+    );
   } finally {
     session.destroy();
     clearTimeout(idleTimer);
