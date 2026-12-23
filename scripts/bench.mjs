@@ -24,6 +24,7 @@
 //   --relay                  send the extension's API calls from Node instead of the test browser, for
 //                            networks whose HTTPS proxy the browser doesn't trust (Node checks certificates
 //                            as usual, with its own CA settings such as NODE_EXTRA_CA_CERTS)
+//   --show-calls             with --relay: print each AI reply's tool calls and text, to see where steps go
 //   --headed                 show the browser
 //   --sites DIR              where the task pages live (default bench/sites)
 //   --task-file FILE         agent tasks to run (default bench/tasks.json; with another file, all its tasks run)
@@ -633,6 +634,23 @@ async function report(routerRows, agentRows, memoryRows) {
 
 // ---- Mock APIs (harness test only) ----
 // The mock router answers every labeled phrase correctly, so a mock run should score 100%.
+/** --show-calls: one line for each AI reply. */
+function showCalls(body) {
+  let reply;
+  try {
+    // A streamed reply comes whole in its last event.
+    const last = body.split("\n").filter((l) => l.startsWith("data: {")).at(-1);
+    reply = JSON.parse(last ? last.slice(6) : body);
+    reply = reply.response ?? reply;
+  } catch {
+    return;
+  }
+  const parts = (reply.output ?? reply.content ?? []).flatMap((o) =>
+    o.type === "function_call" ? [`${o.name} ${o.arguments}`] : o.type === "tool_use" ? [`${o.name} ${JSON.stringify(o.input)}`] : (o.content ?? [o]).map((c) => c.text && `“${c.text}”`).filter(Boolean),
+  );
+  console.log(`  → ${parts.join("  +  ").slice(0, 600)}`);
+}
+
 /** --relay: the browser's requests to the AI providers are made by Node, and the replies handed back. */
 async function installRelay(ctx) {
   const DROP = new Set(["host", "content-length", "connection", "content-encoding", "transfer-encoding"]);
@@ -645,6 +663,7 @@ async function installRelay(ctx) {
       const res = await fetch(req.url(), { method: req.method(), headers, body: req.postDataBuffer() ?? undefined });
       const body = Buffer.from(await res.arrayBuffer());
       const out = Object.fromEntries([...res.headers].filter(([name]) => !DROP.has(name)));
+      if (args["show-calls"]) showCalls(body.toString());
       await route.fulfill({ status: res.status, headers: out, body });
     } catch (err) {
       console.warn(`  (relay: ${req.url()} failed: ${String(err.cause ?? err).slice(0, 160)})`);

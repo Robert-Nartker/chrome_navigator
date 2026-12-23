@@ -13,7 +13,8 @@ A night of trying to break Navi: four independent reviews (security, the new set
 
 **Faster**
 
-- **Simple requests take one AI call instead of two.** Each action now carries the reply to give once it works, so Navi doesn't ask the AI again just to hear "Done". Code checks that the action really worked (nothing failed, and the page changed) before the reply counts. On NaviBench's 23 tasks run three times: 68 of 69, median 3.2 s (4.2 s before, the same night), $0.0034 a task (was $0.0053).
+- **Simple requests take one AI call instead of two.** Each action now carries the reply to give once it works, so Navi doesn't ask the AI again just to hear "Done". Code checks that the action really worked (nothing failed, and the page changed) before the reply counts. With everything below, on NaviBench's 23 tasks run three times: 69 of 69, median 3.7 s (4.2 s before, the same night), $0.0040 a task (was $0.0053); the gala tasks, 30 of 30. On real websites: 48 of 54, where three misses were sites or addresses that didn't work from the test machine and three were checks that were too strict.
+- **Open and read in one step.** Opening an email, an article or a search result to see what it says took two AI calls (open it, then read it); now its text comes back with the click. An app that shows it a moment later is waited for.
 - **One question for several messages.** "Reply to everyone who asked me a question" asks once for all of them, not before each.
 
 **Fixed**
@@ -25,6 +26,7 @@ A night of trying to break Navi: four independent reviews (security, the new set
 - **Commands that did the wrong thing:** "close tab 3" closed the current tab; "play sleep sounds" put Navi to sleep; "pizza" paused, "later" turned Navi's voice up, "next video" jumped to a heading; "stop scrolling down" scrolled down, "scroll back" went further down; "type I'll be there in 10" typed into field 10; "open chat gpt" looked for a thread called "gpt"; "close this" closed the whole tab when a pop-up was meant. And about 40 everyday phrasings that waited for the AI now run at once.
 - **Overheard talk that resembles a command** ("close enough", "hit the road") goes past the router like other talk, instead of straight to the main AI.
 - **A page that didn't load isn't "Opened".** Chrome's "This site can't be reached" has the address and a title like any page, so Navi said "Opened cnn.com" over it. Now it says the page didn't load.
+- **A long task doesn't end with "too many steps".** At the step limit Navi dropped the task and forgot it, so "yes, send them" had nothing to go on. Now it says what's done and what's left and asks whether to keep going, and "yes" carries on from there.
 - **"I can't do that" isn't taken for an answer before trying.** When the AI gives up without having touched the page, Navi tells it once to try.
 - **"Reopen tab"** no longer brings back a tab Navi used for a search, or a helper's window.
 - **Navi Free:** an on-device AI that hangs is thrown away and started fresh, instead of every request waiting on it.

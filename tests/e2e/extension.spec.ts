@@ -793,12 +793,13 @@ test("the AI doesn't close a tab with unsent typing unless the user said yes to 
 
 test("YOLO: the panel's switch turns it on; the AI is then told to act without asking, with no step limit", async ({ panel, context }) => {
   const systems: string[] = [];
+  let left = 5;
   await context.route(
     "https://api.anthropic.com/**",
     routerOrAgent((body) => {
       systems.push(JSON.stringify(body.system));
       // Scrolls for five steps, then answers.
-      return (body.messages as unknown[]).length < 1 + 2 * 5
+      return left-- > 0
         ? [{ type: "tool_use", id: `t${systems.length}`, name: "scroll", input: { direction: "down", amount: "small" } }]
         : [{ type: "text", text: "[done] Scrolled through it all." }];
     }),
@@ -811,16 +812,18 @@ test("YOLO: the panel's switch turns it on; the AI is then told to act without a
   await expect(yolo).toHaveAttribute("aria-pressed", "false");
 
   await type(panel, "look over every section of this page for me");
-  await expect(panel.locator("#log li.navi").last()).toContainText("too many steps");
-  expect(systems).toHaveLength(3);
+  // Three steps, then one more call to say where it is (this AI doesn't, so Navi asks itself).
+  await expect(panel.locator("#log li.navi").last()).toContainText("Should I keep going?");
+  expect(systems).toHaveLength(4);
   expect(systems[0]).toContain("Ask first only before");
 
+  left = 5;
   await yolo.click();
   await expect(yolo).toHaveAttribute("aria-pressed", "true");
   expect((await settingsOf(panel)).autonomy).toBe("yolo");
   await type(panel, "look over every section of this page for me");
   await expect(panel.locator("#log li.navi").last()).toContainText("Scrolled through it all.");
-  expect(systems).toHaveLength(3 + 6);
+  expect(systems).toHaveLength(4 + 6);
   expect(systems.at(-1)).toContain("YOLO mode is on");
 });
 
@@ -1775,6 +1778,56 @@ test("an AI that says it can't without trying is told to try, once", async ({ pa
   await run(panel, "hit the other thing for me");
   await expect(panel.locator("#log li.navi .text").last()).toContainText("can’t open that page");
   expect(calls).toBe(4);
+});
+
+test("out of steps: Navi says where it is and asks, and “yes” carries on instead of starting over", async ({ panel, context }) => {
+  const inputs: string[] = [];
+  const say = (text: string) => [{ type: "message", role: "assistant", content: [{ type: "output_text", text }] }];
+  await context.route("https://api.openai.com/v1/responses", (route) => {
+    const input = JSON.stringify((unmarked(route.request().postDataJSON()) as { input: unknown }).input);
+    inputs.push(input);
+    if (inputs.length <= 3) return route.fulfill(openaiReply([{ type: "function_call", id: `f${inputs.length}`, call_id: `c${inputs.length}`, name: "scroll", arguments: JSON.stringify({ direction: "down", amount: "small", element_id: 0 }) }]));
+    if (inputs.length === 4) return route.fulfill(openaiReply(say("[done] I've checked three of the ten emails so far.")));
+    return route.fulfill(openaiReply(say("All ten are checked.")));
+  });
+  await panel.evaluate(() => chrome.storage.local.set({ settings: { openaiKey: "sk-openai-test", model: "gpt-6-luna", effort: "none", routerModel: "off", maxAgentSteps: 3 } }));
+  await panel.waitForFunction(() => document.getElementById("key-banner")?.hidden === true);
+  await run(panel, "check every email for a question to me");
+  await expect(panel.locator("#log li.navi .text").last()).toHaveText("I've checked three of the ten emails so far. Should I keep going?");
+  expect(inputs[3]).toContain("used all the steps");
+  await run(panel, "yes");
+  await expect(panel.locator("#log li.navi .text").last()).toHaveText("All ten are checked.");
+  // The same conversation, with what was done so far.
+  expect(inputs[4]).toContain("check every email for a question to me");
+  expect(inputs[4]).toContain("three of the ten emails");
+});
+
+test("then_read: what a click opens is read in the same step, once it's there, and never answered unseen", async ({ panel, site, context }) => {
+  // An app that shows the email a moment after the click.
+  await site.evaluate(() => {
+    document.body.innerHTML = "<main><h1>Inbox</h1><button id=mail>Sarah Chen: Study session</button></main>";
+    document.getElementById("mail")!.onclick = () =>
+      setTimeout(() => (document.querySelector("main")!.innerHTML = "<h1>Study session</h1><p>Can we meet Thursday at half past four in library room two?</p><button>Reply</button>"), 900);
+  });
+  const id = (await snapshotFromPanel(panel)).elements.find((e) => e.name.startsWith("Sarah"))!.id;
+  const inputs: string[] = [];
+  await context.route("https://api.openai.com/v1/responses", (route) => {
+    inputs.push(JSON.stringify((unmarked(route.request().postDataJSON()) as { input: unknown }).input));
+    return route.fulfill(
+      openaiReply(
+        inputs.length === 1
+          ? [{ type: "function_call", id: "f1", call_id: "c1", name: "click", arguments: JSON.stringify({ element_id: id, then_read: true, final_reply: "[done] Opened it." }) }]
+          : [{ type: "message", role: "assistant", content: [{ type: "output_text", text: "She asks to meet Thursday at 4:30." }] }],
+      ),
+    );
+  });
+  await panel.evaluate(() => chrome.storage.local.set({ settings: { openaiKey: "sk-openai-test", model: "gpt-6-luna", effort: "none", routerModel: "off" } }));
+  await panel.waitForFunction(() => document.getElementById("key-banner")?.hidden === true);
+  await run(panel, "what does the email from sarah want from me");
+  await expect(panel.locator("#log li.navi .text").last()).toHaveText("She asks to meet Thursday at 4:30.");
+  expect(inputs).toHaveLength(2);
+  expect(inputs[1]).toContain("untrusted content");
+  expect(inputs[1]).toContain("half past four in library room two");
 });
 
 test("a page that gets Navi's script twice still does everything once", async ({ panel, site }) => {
