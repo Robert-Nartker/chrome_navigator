@@ -1,3 +1,17 @@
+// On the Chrome Web Store: the link in <meta name="navi-store"> turns every download into "Add to Chrome".
+const store = document.querySelector('meta[name="navi-store"]')?.content.trim() ?? "";
+const onStore = /^https:\/\/chromewebstore\.google\.com\/detail\/[\w/-]+/.test(store);
+if (onStore) {
+  for (const el of document.querySelectorAll(".when-store")) el.hidden = false;
+  for (const el of document.querySelectorAll(".when-zip")) el.hidden = true;
+  for (const a of document.querySelectorAll("[data-download]")) {
+    a.href = store;
+    a.removeAttribute("download");
+    const label = a.querySelector("[data-cta]");
+    if (label) label.textContent = "Add to Chrome";
+  }
+}
+
 document.documentElement.classList.add("js");
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -203,7 +217,7 @@ document.querySelectorAll("[data-copy]").forEach((b) =>
     }
   }),
 );
-document.querySelectorAll("[data-download]").forEach((a) =>
+if (!onStore) document.querySelectorAll("[data-download]").forEach((a) =>
   a.addEventListener("click", () => say("Downloading Navi. Next: unzip it, then open chrome://extensions.")),
 );
 

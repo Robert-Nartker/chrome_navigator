@@ -1,6 +1,7 @@
 // Finds the interactive elements on the page, names them the way a screen reader
 // would, and numbers them top-to-bottom. Only labels leave the page, never page text.
 
+import { isOwn } from "./own";
 import type { ElementInfo, PageSnapshot } from "../lib/protocol";
 
 const INTERACTIVE_SELECTOR = [
@@ -184,9 +185,12 @@ function hiddenWithin(el: Element, inner: Element): boolean {
   return !!control && control !== el && el.contains(control);
 }
 
+/** Card numbers and one-time codes: that they're filled in is enough to know. */
+const SECRET_FIELD = /\b(?:cc-(?:number|csc|exp)|one-time-code)/;
+
 function roleOf(el: Element): string {
   const explicit = el.getAttribute("role");
-  if (explicit) return explicit.split(/\s+/)[0];
+  if (explicit) return explicit.trim().split(/\s+/)[0].slice(0, 30);
   const tag = el.tagName.toLowerCase();
   if (tag === "a") return "link";
   if (tag === "button" || tag === "summary") return "button";
@@ -236,7 +240,7 @@ export function takeSnapshot(): PageSnapshot {
   const kept = new Set<Element>();
 
   for (const el of candidates) {
-    if (el.closest("navi-overlay, navi-grid, navi-pill")) continue;
+    if (isOwn(el)) continue;
     const rect = el.getBoundingClientRect();
     if (!isRendered(el, rect) || isDisabled(el)) continue;
     const inViewport =
@@ -291,9 +295,9 @@ export function takeSnapshot(): PageSnapshot {
       info.inputType = el.type;
       if (el.type === "checkbox" || el.type === "radio") info.checked = el.checked;
       // Never expose password contents.
-      else if (el.type !== "password" && el.value) info.value = truncate(el.value);
+      else if (el.type !== "password" && el.value) info.value = SECRET_FIELD.test(el.autocomplete) ? "(filled in)" : truncate(el.value);
     } else if (el instanceof HTMLTextAreaElement && el.value) {
-      info.value = truncate(el.value);
+      info.value = truncate(el.value.replace(/\s+/g, " "));
     } else if (el instanceof HTMLSelectElement) {
       info.value = truncate(el.selectedOptions[0]?.text ?? "");
     }
@@ -306,14 +310,22 @@ export function takeSnapshot(): PageSnapshot {
   return {
     gen: generation,
     url: location.href,
-    title: document.title,
+    title: document.title.replace(/\s+/g, " ").trim().slice(0, 150),
     elements,
     scrollY: Math.round(scrollY),
     scrollMax: Math.max(0, Math.round(scroller.scrollHeight - innerHeight)),
     focusedId: idOf(deepActiveElement()),
     dialogOpen: !!document.querySelector("dialog[open], [role=dialog]:not([aria-hidden=true]), [aria-modal=true]"),
     viewport: { width: innerWidth, height: innerHeight },
+    textKey: textKey(),
   };
+}
+
+function textKey(): string {
+  const text = (document.body?.textContent ?? "").slice(0, 400_000);
+  let hash = 0;
+  for (let i = 0; i < text.length; i++) hash = (hash * 31 + text.charCodeAt(i)) | 0;
+  return `${text.length}:${hash}`;
 }
 
 export function deepActiveElement(): Element | null {

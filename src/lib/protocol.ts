@@ -52,19 +52,35 @@ export type StructureAction = "next" | "previous" | "first" | "last" | "list" | 
 export type GridClick = "click" | "doubleClick" | "rightClick";
 export type GridAction = "show" | "zoom" | "back" | "hide" | GridClick;
 
+/**
+ * In a Google Doc, Sheet or deck (see google-files.ts). "where": the selected cell and its contents, and
+ * whether the keyboard is in the file or an ordinary box; "insert" types at the cursor; "cells" fills cells.
+ */
+export type GoogleOp =
+  | { do: "where" }
+  | { do: "goto"; cell: string }
+  /** `again`: the first way didn't arrive, so this isn't one more phrase after it. */
+  | { do: "insert"; text: string; how: "paste" | "keys"; again?: boolean }
+  | { do: "cells"; start: string; rows: string[][]; how: "paste" | "keys" }
+  | { do: "key"; key: string; ctrl?: boolean; times?: number };
+
 export type ContentRequest =
+  | { kind: "google"; op: GoogleOp }
   | { kind: "ping" }
   | { kind: "snapshot" }
   | { kind: "showBadges" }
   | { kind: "hideBadges" }
-  | { kind: "click"; id: number; gen?: number }
+  /** `guard` (helpers): refuse what the user can't take back, like Send or Buy (see content/guard.ts). */
+  | { kind: "click"; id: number; gen?: number; guard?: boolean }
   | { kind: "hover"; id: number; gen?: number }
-  | { kind: "type"; id?: number; gen?: number; text: string; submit: boolean; clear: boolean }
+  | { kind: "type"; id?: number; gen?: number; text: string; submit: boolean; clear: boolean; guard?: boolean }
   | { kind: "select"; id: number; gen?: number; option: string }
   /** `id`: scroll the panel or list this element is in (a sidebar of filters), not the page. */
   | { kind: "scroll"; direction: ScrollDirection; amount: ScrollAmount; id?: number; gen?: number }
-  | { kind: "pressKey"; key: Key }
-  | { kind: "typeKeys"; text: string; submit: boolean }
+  | { kind: "pressKey"; key: Key; guard?: boolean }
+  | { kind: "typeKeys"; text: string; submit: boolean; guard?: boolean }
+  /** Where the page is scrolled to; `to`: back to there. */
+  | { kind: "place"; to?: number }
   | { kind: "unsaved" }
   | { kind: "readPage"; maxChars: number }
   /** `ifPlaying`: only if a video is playing or sped up (else an empty detail and nothing done). */
@@ -72,7 +88,7 @@ export type ContentRequest =
   // Cells are keypad numbers 1-9, one per grid level: [5, 3] is block 3 inside block 5.
   // `image` (on show) is a picture of the tab taken before the grid covers it, to magnify small blocks.
   | { kind: "grid"; action: GridAction; cells?: number[]; image?: string }
-  | { kind: "clickAt"; x: number; y: number }
+  | { kind: "clickAt"; x: number; y: number; guard?: boolean }
   | { kind: "autoScroll"; action: "start" | "stop" | "faster" | "slower" }
   | { kind: "find"; text?: string }
   | { kind: "edit"; action: EditAction; count?: number }
@@ -101,10 +117,12 @@ export interface PageSnapshot {
   scrollMax: number;
   focusedId?: number;
   dialogOpen: boolean;
+  /** A fingerprint of the page's text: whether something an element list doesn't show has changed. */
+  textKey?: string;
   /** Viewport size in CSS pixels (to map screenshot coordinates back to the page). */
   viewport: { width: number; height: number };
 }
 
 export type ContentResponse =
-  | { ok: true; snapshot?: PageSnapshot; text?: string; detail?: string; gridActive?: boolean; active?: boolean; unsaved?: boolean }
+  | { ok: true; snapshot?: PageSnapshot; text?: string; detail?: string; cell?: string; gridActive?: boolean; active?: boolean; unsaved?: boolean }
   | { ok: false; error: string };

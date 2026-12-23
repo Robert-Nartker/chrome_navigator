@@ -4,7 +4,7 @@
 
 import { Ears } from "../ears/ears";
 import { startDevReload } from "../lib/dev-reload";
-import type { EarsEvent, EarsRequest } from "../lib/messages";
+import { type EarsEvent, type EarsRequest, fromNavi } from "../lib/messages";
 import { nanoStatus, runNano } from "../lib/nano";
 import { playedSounds } from "../lib/voice-output";
 
@@ -20,7 +20,8 @@ const ears = new Ears({
 });
 
 // (Other parts' messages arrive here too; anything that isn't an ears request falls to `default`.)
-chrome.runtime.onMessage.addListener((message: unknown, _sender, sendResponse) => {
+chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) => {
+  if (!fromNavi(sender)) return false;
   const msg = message as EarsRequest;
   switch (msg.type) {
     case "ears:configure":

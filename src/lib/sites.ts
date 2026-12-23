@@ -137,3 +137,11 @@ function editDistance(a: string, b: string): number {
   }
   return prev[b.length];
 }
+
+const KNOWN_HOSTS = new Set([...Object.values(SITES), ...Object.values(SEARCH_ENGINES)].map((url) => new URL(url.replace("{q}", "")).hostname.replace(/^www\./, "")));
+
+/** Whether this is one of the well-known sites Navi knows by name (or a part of one). */
+export function isKnownSite(host: string): boolean {
+  const bare = host.toLowerCase().replace(/^www\./, "");
+  return [...KNOWN_HOSTS].some((known) => bare === known || bare.endsWith(`.${known}`));
+}

@@ -2,12 +2,14 @@
 
 import type { PillUpdate } from "../lib/messages";
 import type { ContentRequest, ContentResponse } from "../lib/protocol";
-import { autoScroll, click, edit, hover, findOnPage, media, pressKey, readPage, scroll, selectOption, typeKeys, typeText } from "./actions";
+import { autoScroll, click, edit, hover, findOnPage, media, place, pressKey, readPage, scroll, selectOption, typeKeys, typeText } from "./actions";
 import { hasUnsavedTyping } from "./unsaved";
 import { clickAtPoint, gridActive, hideGrid, runGrid } from "./grid";
+import { google, googleEdit, googleKey, inOrdinaryField, onGoogleFile } from "./google";
 import { badgesVisible, destroyOverlay, displayedGeneration, hideBadges, refreshBadges, showBadges } from "./overlay";
 import { destroyPill, startPill, updatePill } from "./pill";
-import { accessibleName, resolveElement, takeSnapshot } from "./snapshot";
+import { guardClick, guardSubmit } from "./guard";
+import { accessibleName, deepActiveElement, resolveElement, takeSnapshot } from "./snapshot";
 import { resetStructure, structure } from "./structure";
 
 function element(id: number, gen?: number): Element {
@@ -36,6 +38,7 @@ async function handle(req: ContentRequest): Promise<ContentResponse> {
     case "click": {
       const el = element(req.id, req.gen);
       const name = accessibleName(el);
+      if (req.guard) guardClick(el);
       click(el);
       return { ok: true, detail: name ? `Clicked ${name}` : "Clicked" };
     }
@@ -47,16 +50,30 @@ async function handle(req: ContentRequest): Promise<ContentResponse> {
     }
     case "type": {
       const target = req.id !== undefined ? element(req.id, req.gen) : null;
+      if (req.guard && req.submit) guardSubmit(target ?? deepActiveElement());
       return { ok: true, detail: typeText(target, req.text, req.submit, req.clear) };
     }
     case "select":
       return { ok: true, detail: selectOption(element(req.id, req.gen), req.option) };
     case "scroll":
       return { ok: true, detail: scroll(req.direction, req.amount, req.id !== undefined ? element(req.id, req.gen) : undefined) };
+    case "google":
+      return { ok: true, ...(await google(req.op)) };
     case "pressKey":
+      if (req.guard && (req.key === "Enter" || req.key === "Space")) {
+        guardClick(deepActiveElement());
+        if (req.key === "Enter") guardSubmit(deepActiveElement());
+      }
+      if (onGoogleFile() && !inOrdinaryField()) {
+        googleKey(req.key);
+        return { ok: true, detail: `pressed ${req.key}` };
+      }
       return { ok: true, detail: pressKey(req.key) };
     case "typeKeys":
+      if (req.guard && req.submit) guardSubmit(deepActiveElement());
       return { ok: true, detail: typeKeys(req.text, req.submit) };
+    case "place":
+      return { ok: true, detail: String(place(req.to)) };
     case "unsaved":
       return { ok: true, unsaved: hasUnsavedTyping() };
     case "readPage":
@@ -68,12 +85,14 @@ async function handle(req: ContentRequest): Promise<ContentResponse> {
       return { ok: true, detail, gridActive: gridActive() };
     }
     case "clickAt":
+      if (req.guard) guardClick(document.elementFromPoint(req.x, req.y));
       return { ok: true, detail: clickAtPoint(req.x, req.y) };
     case "autoScroll":
       return { ok: true, ...autoScroll(req.action) };
     case "find":
       return { ok: true, detail: findOnPage(req.text) };
     case "edit":
+      if (onGoogleFile() && !inOrdinaryField()) return { ok: true, detail: googleEdit(req.action, req.count) };
       return { ok: true, detail: edit(req.action, req.count) };
     case "print":
       window.setTimeout(() => window.print(), 50);
@@ -116,6 +135,8 @@ observer.observe(document.documentElement, { childList: true, subtree: true });
 window.addEventListener(
   "navi:teardown",
   () => {
+    // A page can send this too: while this copy still works, only a dev reload means it.
+    if (!__DEV__ && chrome.runtime?.id) return;
     observer.disconnect();
     window.clearTimeout(mutationTimer);
     destroyOverlay();

@@ -1,6 +1,7 @@
 // Numbered badges over clickable elements ("click 12"), plus a brief highlight
 // flash on whatever Navi is about to act on.
 
+import { ownContainer } from "./own";
 import { resolveElement, takeSnapshot } from "./snapshot";
 import type { PageSnapshot } from "../lib/protocol";
 
@@ -35,8 +36,9 @@ const STYLE = `
 
 function ensureLayer(): HTMLDivElement {
   if (layer && host?.isConnected) return layer;
-  host = document.createElement("navi-overlay");
-  const root = host.attachShadow({ mode: "open" });
+  const made = ownContainer("overlay");
+  host = made.host;
+  const root = made.root;
   const style = document.createElement("style");
   style.textContent = STYLE;
   layer = document.createElement("div");

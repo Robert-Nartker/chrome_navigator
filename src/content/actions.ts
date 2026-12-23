@@ -250,6 +250,17 @@ function scrollTarget(): Element {
   return best;
 }
 
+/** How far down the page (or its main panel) is; `to` goes back there. */
+export function place(to?: number): number {
+  const target = scrollTarget();
+  if (to !== undefined) {
+    cancelAnimationFrame(pendingJump);
+    jumpTo(target === document.scrollingElement || target === document.documentElement ? window : target, to);
+    return to;
+  }
+  return Math.round(target.scrollTop);
+}
+
 /** Smooth scrolling for the visible tab; instant in background tabs, where animations are throttled. */
 function scrollBehavior(): ScrollBehavior {
   if (document.visibilityState !== "visible") return "instant";

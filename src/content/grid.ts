@@ -6,6 +6,7 @@
 // are shown magnified beside the spot. Reaches anything on screen, including icons,
 // maps and canvas apps that have no clickable elements.
 
+import { ownContainer } from "./own";
 import type { GridAction, GridClick } from "../lib/protocol";
 import { flash } from "./overlay";
 import { describeTarget, elementAt, pressAt } from "./pointer";
@@ -156,8 +157,7 @@ const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(mi
 
 function ensureRoot(): ShadowRoot {
   if (host?.isConnected && root) return root;
-  host = document.createElement("navi-grid");
-  root = host.attachShadow({ mode: "open" });
+  ({ host, root } = ownContainer("grid"));
   root.innerHTML = `<style>${STYLE}</style>`;
   host.setAttribute("popover", "manual");
   document.documentElement.append(host);

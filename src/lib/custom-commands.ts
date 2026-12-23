@@ -30,7 +30,9 @@ const MAX_STEPS = 10;
 export const MAX_DEPTH = 3;
 
 /** Built-ins that must always work, whatever the user defines. */
-const PROTECTED_INTENTS = new Set(["stop", "sleep", "help"]);
+const PROTECTED_INTENTS = new Set(["stop", "sleep", "help", "turnOff", "turnOn", "wake"]);
+/** Words that start what people say all day: with only these and a blank, a phrase would catch everything. */
+const EVERYDAY_WORDS = new Set("type find click press say tell write read what is it and i you do can".split(" "));
 /** Specific built-ins a custom phrase may not shadow (generic ones like "open X" or "click X" can be customized). */
 const RESERVED_INTENTS = new Set([
   "scroll", "back", "forward", "reload", "newTab", "closeTab", "nextTab", "prevTab", "reopenTab", "switchTab",
@@ -136,6 +138,11 @@ export function validateCommand(input: CommandInput, existing: CustomCommand[], 
   const phrases = [...new Set(input.phrases.map(normalizePhrase).filter(Boolean))];
   if (phrases.length === 0) throw new Error("A command needs at least one phrase to say.");
   for (const phrase of phrases) {
+    // "{x}" or "type {x}" would take over nearly everything the user says.
+    const words = phrase.replace(/\{[a-z0-9_]+\}/g, " ").split(/\s+/).filter(Boolean);
+    if (/\{/.test(phrase) && !words.some((w) => !COMMON_WORDS.has(w) && !EVERYDAY_WORDS.has(w))) {
+      throw new Error(`“${phrase}” would match almost anything you say. Add a word of its own, like “${phrase} on spotify”.`);
+    }
     const sample = phrase.replace(/\{[a-z0-9_]+\}/g, "something");
     const builtIn = parseCommand(sample);
     if (builtIn && PROTECTED_INTENTS.has(builtIn.type)) {

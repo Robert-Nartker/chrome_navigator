@@ -11,6 +11,10 @@ const SANDBOX_CHROMIUM = "/opt/pw-browsers/chromium";
 /** Playwright's own Chromium unless NAVI_CHROMIUM (or the sandbox build) is present. */
 export const CHROMIUM = process.env.NAVI_CHROMIUM ?? (existsSync(SANDBOX_CHROMIUM) ? SANDBOX_CHROMIUM : undefined);
 
+/** The build, and the copy of it the tests load (see global-setup.ts). */
+export const REAL_DIST = path.resolve("dist");
+export const DIST = path.resolve(".navi-test-build");
+
 const FIXTURES = path.resolve("tests/fixtures");
 
 /** Serves tests/fixtures/*.html on localhost (any other path is a 404). */

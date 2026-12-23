@@ -2,7 +2,7 @@
 // the router, then the AI (GPT or Claude with a key; Gemini Nano on Navi Free).
 
 import { RECOGNIZER_NAMES, modelFor } from "../voice/parakeet-langs";
-import { type AgentResult, NaviAgent } from "../lib/agent";
+import { type AgentResult, NaviAgent, asksForCommand, oneLine } from "../lib/agent";
 import {
   activateTab,
   cycleTab,
@@ -26,6 +26,7 @@ import {
   snapshot,
   targetTab,
   waitForLoad,
+  wasNavis,
   zoom,
 } from "../lib/browser";
 import {
@@ -49,6 +50,9 @@ import { loadMemory, memoryBlock } from "../lib/memory";
 import { type CommandMetric, type Hearing, hearingColumns, markLastMisheard, recordMetric } from "../lib/metrics";
 import { outOfCreditMessage } from "../lib/ai-errors";
 import { NO_USAGE, formatCost } from "../lib/models";
+import { type Change, moment, onlyTells, wayBack } from "../lib/undo";
+import type { MediaAction } from "../lib/protocol";
+import { cellCommand, googleFile, inOrdinaryField, pageText, runCellCommand, typeInDocument, writeCells } from "../lib/google-files";
 import { type GridCommand, type Intent, parseBareNumber, parseCommand, parseExact, parseGridCommand } from "../lib/parser";
 import { type RecentCommand, routeUtterance } from "../lib/router";
 import { untilAborted } from "../lib/abortable";
@@ -102,11 +106,29 @@ const DESCRIBE_SCREEN =
 /** The fast path couldn't do it; the AI gets a try. `message` is used if there's no AI. */
 class Unhandled extends Error {}
 
+/** A site's front door, or an address the user said themselves: not one with something packed into it. */
+function plainSite(address: string, said: string): boolean {
+  const url = new URL(address);
+  return (url.pathname === "/" && !url.search && !url.hash) || said.toLowerCase().includes(url.hostname.replace(/^www\./, ""));
+}
+
 /** How long after the AI asks something the next words are taken as the answer. */
 const ANSWER_MS = 3 * 60_000;
 /** Speech that starts like a request to a browser assistant ("play wordle", "can you open my email"). */
 const REQUEST_START =
   /^(?:(?:hey |ok |okay )?navi,? |please |can you |could you |would you |will you |i want to |i'd like to |i wanna |let's )*(?:play|open|go to|take me|search|look up|find|show me|read|watch|put on|pull up|launch|start|close|click|scroll|type|write|reply|send|summari[sz]e|explain|check|tell me|bring up|navigate)\b\s*\S/i;
+/** What takes back a video command. */
+const OPPOSITE: Partial<Record<MediaAction, MediaAction>> = {
+  play: "pause", pause: "play", mute: "unmute", unmute: "mute", volumeUp: "volumeDown", volumeDown: "volumeUp", forward: "rewind", rewind: "forward",
+  fullscreen: "exitFullscreen", faster: "slower", slower: "faster",
+};
+/** Takes back the last edit in a Google file, as Ctrl+Z does. */
+async function undoInFile(tab: chrome.tabs.Tab): Promise<string> {
+  await pageRequest(tab, { kind: "edit", action: "undo" });
+  return "Took it back";
+}
+/** How long "undo that" still means the last thing Navi did. */
+const UNDO_MS = 5 * 60_000;
 /** How long "again" still means the last built-in command. */
 const AGAIN_MS = 2 * 60_000;
 
@@ -133,6 +155,8 @@ export interface RunOptions {
   alternatives?: string[];
   /** Spoken: how the recognizer heard it (kept in the usage log, on this computer). */
   hearing?: Hearing;
+  /** It answers the question the AI just asked: straight to the AI. */
+  answer?: boolean;
 }
 
 /** Commands about threads and Navi's window: they run right away, even while another command runs. */
@@ -186,11 +210,23 @@ export class Controller {
    * answer, however short ("yes", "the second one"): it goes straight to the AI, never past the router,
    * which could take a lone "yes" for filler.
    */
-  private questionAt = 0;
+  private readonly questions = new Map<string, number>();
+  /** The built-in or personal command this run ran, for `lastFast`. */
+  private ranFast: { command: string; type: Intent["type"] | "custom" } | null = null;
   /** When Navi last said that Free's on-device AI isn't ready (once a while, not after every phrase). */
   private freeSaidAt = 0;
   /** The last built-in command that ran, for "again" and "a little more". */
-  private lastFast: { command: string; type: Intent["type"]; at: number } | null = null;
+  /** This run's way to take back something on the page itself (typing, a paused video). */
+  private pageUndo: (() => Promise<string>) | null = null;
+  /** The built-in command this run is carrying out (still known if it fails or is cut off). */
+  private ranIntent: string | null = null;
+  /** Counts the user's commands, so "that's not what I said" takes back that one or nothing. */
+  private runs = 0;
+  /** What the last commands changed, newest last, for "undo that" (said again, the one before). */
+  private changes: Change[] = [];
+  /** The AI did the last thing, so "undo that" is for it. */
+  private aiWasLast = false;
+  private lastFast: { command: string; type: Intent["type"] | "custom"; at: number } | null = null;
   /** Each thread's last few commands and what came of them, so the AI can answer "why did that fail?". */
   private recentByThread = new Map<string, string[]>();
   /** The same, in brief, for the router ("again", "a bit more" and other follow-ups). */
@@ -290,6 +326,8 @@ export class Controller {
   /** Stops whatever Navi is doing or saying. Settles once a page that was auto-scrolling has stopped. */
   cancel(): Promise<void> {
     this.queue = [];
+    // "Cancel" to "Send it?" is a no: a "yeah" said to someone else a minute later mustn't send it.
+    this.questions.clear();
     // Stop means stop: helpers too (one still reading a video's transcript kept going after "stop").
     this.helpers.stopAll();
     const scrolling = this.autoScrolling ? this.autoScroll("stop").then(() => undefined, () => undefined) : Promise.resolve();
@@ -341,7 +379,13 @@ export class Controller {
     if (!command) return;
     const fromHelper = options.source === "helper";
     if (options.source === "voice" || options.source === "typed") this.lastUserCommand = Date.now();
-    const intent = fromHelper ? null : parseCommand(command);
+    let intent = fromHelper ? null : parseCommand(command);
+    // An answer to Navi's question is one, even when the words are a command elsewhere ("perfect", "more").
+    const answer = (options.source === "voice" || options.source === "typed") && this.isAnswer(command, intent);
+    if (answer) {
+      intent = null;
+      options = { ...options, answer };
+    }
     if (options.hearing && intent?.type !== "whatHeard" && intent?.type !== "misheard") this.lastHearing = options.hearing;
     if (intent?.type === "stop") {
       this.ui.log("user", command);
@@ -411,6 +455,11 @@ export class Controller {
     this.busy = true;
     this.turnMessage = "";
     this.turnSteps = [];
+    this.ranFast = null;
+    this.ranIntent = null;
+    this.pageUndo = null;
+    if (!fromHelper) this.runs++;
+    const repeating = !answer && this.againCommand(command) !== null;
     let finished = () => {};
     this.runDone = new Promise((resolve) => (finished = resolve));
     this.ui.setWorking(true);
@@ -422,7 +471,10 @@ export class Controller {
     this.firstReplyAt = null;
     let metric: Omit<CommandMetric, "t" | "command"> | null = null;
     let reply: string | null = null;
+    let readPages = false;
     let confirmation = false;
+    // How things are now, so "undo that" can put them back.
+    const before = fromHelper ? null : moment(targetTab()).catch(() => null);
     try {
       // "Stop" ends the wait at once, even if a step never finishes (a page that doesn't answer).
       const outcome = await untilAborted(
@@ -438,6 +490,7 @@ export class Controller {
           tokensIn: agent.usage.input + agent.usage.cachedInput + agent.usage.cacheWrite, tokensOut: agent.usage.output,
         };
         reply = agent.reply;
+        readPages = !!agent.readPages;
         confirmation = !!agent.confirmation;
       } else if (outcome.intent === "ignored" || outcome.intent === "unknown") {
         metric = { path: "ignored", intent: outcome.intent, ms: elapsed(), routerMs: outcome.routerMs, costUsd: routerCost };
@@ -473,8 +526,27 @@ export class Controller {
       if (metric) {
         if (options.source === "voice" || options.source === "typed") this.tutorialSaw({ command, intent: metric.intent, path: metric.path });
         // An AI turn that ends with a question waits for an answer; any other AI turn ends that wait.
-        if (metric.path === "ai") this.questionAt = reply && /\?["”’)]*\s*$/.test(reply) ? Date.now() : 0;
-        else if (metric.path === "fast") this.questionAt = 0;
+        if (metric.path === "ai") {
+          if (reply && /\?["”’)]*\s*$/.test(reply)) this.questions.set(thread, Date.now());
+          else this.questions.delete(thread);
+        } else if (metric.path === "fast") this.questions.delete(thread);
+        // "Again" is the last thing the user asked for, and only if a built-in command did it: after an AI
+        // task, "do that again" is for the AI (it used to repeat the command before: close one more tab).
+        if (!fromHelper && metric.path !== "ignored" && !(metric.path === "fast" && repeating)) {
+          const ran = this.ranFast as typeof this.lastFast | null;
+          this.lastFast = metric.path === "fast" && ran ? { command: ran.command, type: ran.type, at: Date.now() } : null;
+        }
+        if (!fromHelper && metric.path !== "ignored") {
+          // (A command cut off or failed may have done its thing already.)
+          const ai = metric.path === "ai" || (metric.path !== "fast" && !this.ranIntent);
+          const did = metric.intent ?? this.ranIntent ?? "";
+          if (ai) this.changes = [];
+          else if (did && !onlyTells(did)) {
+            const back = this.pageUndo ?? (await before?.then((b) => b && wayBack(b, did)).catch(() => null)) ?? null;
+            this.changes = [...this.changes, { run: this.runs, at: Date.now(), did, undo: back }].slice(-5);
+          }
+          if (ai || (did && !onlyTells(did))) this.aiWasLast = ai;
+        }
         // The AI answered: if credit runs out again (another provider, say), that's news worth saying.
         if (metric.path === "ai") this.creditSaidAt = 0;
         const row: CommandMetric = { t: new Date().toISOString(), command, ...metric, ...hearingColumns(options.hearing) };
@@ -483,7 +555,8 @@ export class Controller {
         this.remember(command, options, metric);
         if (metric.path === "ai" && reply) {
           // Helper reports are web content, so they never go into Navi's memory of the user.
-          if (!fromHelper) this.hooks.onExchange?.(command, reply);
+          // Nor does a reply that may repeat a page's words ("you always send invoices to…"): only what the user said.
+          if (!fromHelper) this.hooks.onExchange?.(command, readPages ? "" : reply);
           this.threads.noteExchange(thread, fromHelper ? `(helpers reported) ${command}` : command, reply);
         }
       }
@@ -515,8 +588,28 @@ export class Controller {
       !!matchCommand(command, this.commands) ||
       isListCommandsRequest(command) ||
       (this.gridOn && !!parseGridCommand(command)) ||
-      (!!this.pendingClose && Date.now() < this.pendingClose.until)
+      (!!this.pendingClose && Date.now() < this.pendingClose.until) ||
+      // Only words nobody mistakes: a clatter often comes back as "Okay.", and that mustn't send an email.
+      (/^(?:yes|yes please|yes send it|send it|do it|go ahead|no|nope|no don'?t)[.!]?$/i.test(command) && this.isAnswer(command, intent))
     );
+  }
+
+  /**
+   * Whether this answers the question the AI just asked in this thread. Anything that isn't a command
+   * does, if it's as short as answers are (a long sentence may be someone else talking: the router decides).
+   * Some words are commands only when nothing was asked: "great", "keep going", "number two".
+   */
+  private isAnswer(command: string, intent: Intent | null): boolean {
+    const asked = this.questions.get(this.threads.current) ?? 0;
+    if (Date.now() - asked > ANSWER_MS) return false;
+    const said = command.toLowerCase().replace(/[^a-z0-9' ]/g, "").trim();
+    if (!intent) return said.split(/\s+/).length <= 10 || /^(?:yes|yeah|yep|yup|no|nope|nah|sure|okay|ok)\b/.test(said);
+    if (intent.type === "ack") return true;
+    if (intent.type === "scroll") return /^(?:(?:yes|yeah|please) )?(?:keep going|continue|go on|carry on|more)(?: please)?$/.test(said);
+    if (intent.type === "clickNumber") return !this.numbers && /^(?:the )?(?:number|option) /.test(said);
+    // "The second one": a helper's question comes first, if one is waiting.
+    if (intent.type === "helperQuestion") return !this.helpers.asking().length;
+    return false;
   }
 
   /**
@@ -554,14 +647,20 @@ export class Controller {
     const misheard = heard && heard.toLowerCase().replace(/[.!?]$/, "") !== command.toLowerCase() ? ` (the recognizer heard "${heard}")` : "";
     const kind = metric.path === "fast" ? `built-in command${metric.intent ? ` ${metric.intent}` : ""}: ` : metric.path === "ai" ? "AI: " : "";
     const time = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-    this.recentByThread.set(thread, [...this.recent, `${time} ${how} "${command}"${misheard} → ${kind}${result.slice(0, 160)}`].slice(-10));
+    this.recentByThread.set(thread, [...this.recent, `${time} ${how} "${command}"${misheard} → ${kind}${oneLine(result, 160)}`].slice(-10));
     const outcome = { fast: "ran", ai: "AI task", ignored: "ignored", error: "failed", cancelled: "cancelled", background: "background" }[metric.path];
     if (options.source !== "helper") {
       this.recentForRouter = [...this.recentForRouter, { said: command, outcome, reply: this.turnMessage || undefined }].slice(-5);
     }
   }
 
-  /** Personal commands first, then built-in commands, then the AI. */
+  /** Takes back what the last command did (once); null when there's no way back, or nothing to. */
+  private async undoLast(run?: number): Promise<string | null> {
+    const change = this.changes.at(-1);
+    if (!change || Date.now() - change.at > UNDO_MS || (run !== undefined && change.run !== run)) return null;
+    this.changes.pop();
+    return change.undo ? change.undo() : null;
+  }
 
   /** The command "again" (or "a little more") repeats, if there's one from the last couple of minutes. */
   private againCommand(said: string): string | null {
@@ -573,6 +672,8 @@ export class Controller {
     if (graded && /^(?:(?:just )?(?:a )?(?:little|tiny|tad|touch|smidge|lot|bit)? ?(?:bit )?more|even more|keep going|further)(?: please)?$/.test(t)) return last.command;
     return null;
   }
+
+  /** Personal commands first, then built-in commands, then the AI. */
   private async dispatch(command: string, signal: AbortSignal, depth: number, options: RunOptions): Promise<Outcome> {
     if (signal.aborted) throw new DOMException("Aborted", "AbortError");
 
@@ -610,7 +711,12 @@ export class Controller {
     }
 
     const custom = matchCommand(command, this.commands);
-    if (custom) return this.runCustom(custom, signal, depth);
+    if (custom) {
+      this.ranIntent = "custom";
+      const outcome = await this.runCustom(custom, signal, depth);
+      if (depth === 0) this.ranFast = { command, type: "custom" };
+      return outcome;
+    }
 
     if (isListCommandsRequest(command)) {
       const text = this.commands.length
@@ -625,12 +731,29 @@ export class Controller {
 
     // "Again", "one more time", and "a little more" after a scroll, zoom or volume change: the last
     // built-in command once more, without asking the router (which took a lone "again" for filler).
-    const again = this.againCommand(command);
+    const again = options.answer ? null : this.againCommand(command);
     if (again) {
       this.ui.log("step", `Again: “${again}”`);
       return this.dispatch(again, signal, depth + 1, { ...options, routed: true });
     }
-    const intent = parseCommand(command);
+    // In a Google Sheet, "put 1200 in B2", "what's in B5" and "next cell" are about its cells (free, no AI).
+    // (Not the answer to a question, nor the router's guess at unclear speech, which could replace a cell.)
+    const cells = options.answer || (options.fastOnly && options.source === "voice") ? null : cellCommand(command);
+    if (cells) {
+      const tab = await targetTab().catch(() => undefined);
+      const file = googleFile(tab?.url);
+      if (tab && file?.kind === "spreadsheets") {
+        this.ranIntent = `cell:${cells.do}`;
+        const { text, speak, wrote } = await runCellCommand(tab, file, cells);
+        if (wrote) this.pageUndo = () => undoInFile(tab);
+        if (speak) {
+          this.navi(text);
+          await this.say(text);
+        } else await this.confirm(text);
+        return { intent: `cell:${cells.do}` };
+      }
+    }
+    const intent = options.answer ? null : parseCommand(command);
     // A command the router reconstructed from loose (possibly misheard) speech never closes other tabs or
     // clears a field on its own: the user confirms by saying it plainly. (One closed tab is one "reopen
     // tab" away, so that just happens.)
@@ -640,11 +763,34 @@ export class Controller {
       await this.say(text);
       return { intent: "confirm" };
     }
+    let pageOwn = true;
+    if (intent?.type === "undoLast" || (intent?.type === "edit" && intent.action === "undo")) {
+      const last = this.changes.at(-1);
+      const undone = await this.undoLast();
+      if (undone) {
+        await this.confirm(undone);
+        return { intent: "undo" };
+      }
+      // The AI did the last thing (or there's nothing Navi knows how to take back): it finds the way.
+      // Only "undo" after typing, or after nothing Navi did, is the page's own undo.
+      if (this.aiWasLast || intent.type === "undoLast" || (last && !["type", "edit", "pressKey"].includes(last.did))) {
+        pageOwn = false;
+        const settings = this.getSettings();
+        if (options.fastOnly || settings.model === FREE_MODEL || !keyFor(settings, settings.model)) {
+          const text = last ? "I can't undo that one." : "There's nothing I can undo.";
+          this.navi(text);
+          await this.say(text);
+          return { intent: "undo" };
+        }
+        options = { ...options, routed: true };
+      }
+    }
     if (intent?.type === "describeScreen") return this.describeScreen(signal, options);
-    if (intent) {
+    if (intent && pageOwn) {
       try {
+        this.ranIntent = intent.type;
         await this.execute(intent);
-        if (!isDestructive(intent)) this.lastFast = { command, type: intent.type, at: Date.now() };
+        this.ranFast = isDestructive(intent) ? null : { command, type: intent.type };
         return { intent: intent.type };
       } catch (err) {
         if (!(err instanceof Unhandled)) throw err;
@@ -696,13 +842,16 @@ export class Controller {
     // noise. Typed messages go straight to the main model: typing is for questions, chat and tasks.
     let routerMs: number | undefined;
     let routerCostUsd: number | undefined;
-    const answering = voice && !intent && Date.now() - this.questionAt < ANSWER_MS;
+    const answering = !!options.answer;
     if (answering) {
       // One answer per question: noise later on goes past the router as usual.
-      this.questionAt = 0;
+      this.questions.delete(this.threads.running ?? this.threads.current);
       this.ui.log("step", "An answer to Navi's question");
     }
-    if (voice && !answering && settings.routerModel !== "off" && keyFor(settings, settings.routerModel) && !options.routed && !intent) {
+    // Words that matched a command but led nowhere ("close enough", "hit the road": no such tab or button)
+    // are often someone talking, so the router looks at them too. Not "click …" or "… button": that's for Navi.
+    const unsure = !intent || !/^(?:please )?(?:click|tap|type|open|go to)\b|\b(?:button|link|icon|thing|box|menu|tab)\b/i.test(command);
+    if (voice && !answering && settings.routerModel !== "off" && keyFor(settings, settings.routerModel) && !options.routed && unsure) {
       const t0 = performance.now();
       this.ui.setWorking(true, "Understanding…");
       const routed = await routeUtterance(
@@ -727,7 +876,9 @@ export class Controller {
       }
       if (decision.route === "command") {
         this.ui.log("step", `Understood as “${decision.command}” · ${routerMs} ms`);
-        const fastPath = await this.dispatch(decision.command, signal, depth + 1, {
+        // (What it already tried and couldn't do isn't tried again.)
+        const same = !!intent && decision.command.toLowerCase().trim() === command.toLowerCase().replace(/[.!?]+$/, "").trim();
+        const fastPath = same ? null : await this.dispatch(decision.command, signal, depth + 1, {
           ...options,
           routed: true,
           fastOnly: true,
@@ -819,9 +970,9 @@ export class Controller {
     this.ui.log("step", "Thinking on this computer…");
     const tab = await targetTab();
     const web = isWebUrl(tab.url);
-    const pageText =
+    const text =
       web && settings.allowPageText
-        ? (await pageRequest(tab, { kind: "readPage", maxChars: 3000 }).catch(() => undefined))?.text
+        ? await pageText(tab, 3000).catch(() => undefined)
         : undefined;
     // Questions about what's on screen get a picture of it (the model can see images).
     const screenshot =
@@ -833,7 +984,7 @@ export class Controller {
       message: command,
       typed,
       page: { title: tab.title ?? "", url: tab.url ?? "" },
-      pageText,
+      pageText: text,
       screenshot,
       commands: this.commands.map(describeCommand),
       recent: this.recent,
@@ -848,7 +999,8 @@ export class Controller {
       const removed = await deleteCommand(answer.delete);
       this.ui.log("step", removed ? `Deleted command “${removed.phrases[0]}”` : `No voice command matches “${answer.delete}”`);
     }
-    if (answer.save.phrases.length && answer.save.steps.length) {
+    // (Only when the user talked about a command: the page's text can't have one saved.)
+    if (answer.save.phrases.length && answer.save.steps.length && asksForCommand(command)) {
       steps++;
       const { command: saved, replaced } = await saveCommand({
         phrases: answer.save.phrases,
@@ -860,6 +1012,13 @@ export class Controller {
       this.ui.log("step", `${replaced ? "Updated" : "Saved"} command ${describeCommand(saved)}`);
     }
     for (const step of answer.run) {
+      // Free doesn't click or type (it says so), and opens only sites, not addresses a page made up: a small
+      // model reading a page is easy to talk into things.
+      const wants = parseCommand(step);
+      if (matchCommand(step, this.commands) ? false : !wants || ["type", "clickText", "clickNumber", "pressKey", "edit"].includes(wants.type) || (wants.type === "open" && !plainSite(wants.url, command))) {
+        this.ui.log("step", `Didn't run “${step}”: Navi Free doesn't do that`);
+        continue;
+      }
       steps++;
       this.ui.setWorking(true, `Running “${step}”`);
       await this.dispatch(step, signal, 1, { source: "step", routed: true, fastOnly: true }).catch((err: unknown) => {
@@ -870,7 +1029,7 @@ export class Controller {
     const reply = answer.reply || "Done.";
     const totalMs = performance.now() - started;
     this.navi(reply, `Free · on-device · ${(totalMs / 1000).toFixed(1)}s`);
-    return { reply, steps, modelMs: Math.round(modelMs), totalMs: Math.round(totalMs), model: FREE_MODEL, usage: NO_USAGE, costUsd: 0 };
+    return { reply, steps, modelMs: Math.round(modelMs), totalMs: Math.round(totalMs), model: FREE_MODEL, usage: NO_USAGE, costUsd: 0, readPages: !!(text || screenshot) };
   }
 
   /** Always spoken: answers and errors. Queued behind anything Navi is still saying for this command. */
@@ -1361,11 +1520,14 @@ export class Controller {
         await chrome.tabs.create({ active: true, windowId: await naviWindowId() });
         await this.confirm("New tab");
         return;
-      case "closeTab":
-        if (await this.askBeforeLosingTyping([tab], intent, confirmed)) return;
-        await chrome.tabs.remove(tab.id!);
-        await this.confirm("Closed the tab");
+      case "closeTab": {
+        const closing = intent.index === undefined ? tab : (await listTabs())[intent.index - 1];
+        if (!closing) throw new Error(`There's no tab ${intent.index}.`);
+        if (await this.askBeforeLosingTyping([closing], intent, confirmed)) return;
+        await chrome.tabs.remove(closing.id!);
+        await this.confirm(intent.index === undefined ? "Closed the tab" : `Closed ${closing.title || `tab ${intent.index}`}`);
         return;
+      }
       case "closeNamedTab": {
         // Close only a tab that clearly matches the name; never fall back to the current tab.
         const matches = await matchingTabs(intent.query);
@@ -1394,7 +1556,11 @@ export class Controller {
         return;
       }
       case "reopenTab": {
-        const restored = await chrome.sessions.restore();
+        // The last one the user closed: not a tab Navi used for a search, or a helper's window.
+        const closed = await chrome.sessions.getRecentlyClosed().catch(() => []);
+        const theirs = closed.find((s) => !(s.tab ? [s.tab] : (s.window?.tabs ?? [])).some((t) => wasNavis(t.url)));
+        if (closed.length && !theirs) throw new Error("There's no closed tab to reopen.");
+        const restored = await chrome.sessions.restore(theirs?.tab?.sessionId ?? theirs?.window?.sessionId);
         // Chrome restores into the window it last focused; the tab belongs in Navi's window.
         const win = await naviWindowId();
         const reopened = restored?.tab ?? restored?.window?.tabs?.[0];
@@ -1501,6 +1667,19 @@ export class Controller {
         return;
       }
       case "type": {
+        const file = intent.target === undefined ? googleFile(tab.url) : null;
+        if (file && !(await inOrdinaryField(tab))) {
+          if (file.kind === "spreadsheets") {
+            // Into the selected cell, like typing on the keyboard would.
+            const cell = (await pageRequest(tab, { kind: "google", op: { do: "where" } })).cell;
+            if (!cell) throw new Error("No cell is selected. Say, for example, go to cell B2.");
+            await writeCells(tab, file, cell, [[intent.text]], true);
+          } else await typeInDocument(tab, file, intent.text);
+          if (intent.submit) await pageRequest(tab, { kind: "pressKey", key: file.kind === "spreadsheets" ? "ArrowDown" : "Enter" });
+          if (!intent.submit) this.pageUndo = () => undoInFile(tab);
+          await this.confirm(`Typed ${intent.text}`);
+          return;
+        }
         try {
           const res = await pageRequest(tab, {
             kind: "type",
@@ -1509,6 +1688,7 @@ export class Controller {
             submit: intent.submit,
             clear: false,
           });
+          if (!intent.submit) this.pageUndo = async () => (await pageRequest(tab, { kind: "edit", action: "deleteLast" })).detail ?? "Took it out";
           await this.confirm(res.detail === "typed" ? `Typed ${intent.text}` : `Typed ${intent.text} and submitted`);
         } catch (err) {
           // No field focused: let the AI find the right box.
@@ -1535,6 +1715,13 @@ export class Controller {
           },
         );
         // The page says "paused", "skipped ahead 30 seconds": shown and said as a sentence.
+        const opposite = OPPOSITE[intent.action];
+        if (opposite) {
+          this.pageUndo = async () => {
+            await pageRequest(tab, { kind: "media", action: opposite, seconds: intent.seconds });
+            return "Took it back";
+          };
+        }
         const detail = res.detail ?? intent.action;
         await this.confirm(detail.charAt(0).toUpperCase() + detail.slice(1));
         return;
@@ -1545,12 +1732,16 @@ export class Controller {
         return;
       case "muteTab":
         await chrome.tabs.update(tab.id!, { muted: intent.muted });
+        this.pageUndo = async () => {
+          await chrome.tabs.update(tab.id!, { muted: !intent.muted });
+          return intent.muted ? "Tab unmuted" : "Tab muted";
+        };
         await this.confirm(intent.muted ? "Tab muted" : "Tab unmuted");
         return;
       case "readPage": {
         // Read aloud locally; page text never leaves the browser for this.
-        const res = await pageRequest(tab, { kind: "readPage", maxChars: 6000 });
-        const text = res.text?.trim() || "There's no text to read on this page.";
+        // (A Google Doc or Sheet is read from Google's own copy of it: its page has no text to read.)
+        const text = (await pageText(tab, 6000, true)).trim() || "There's no text to read on this page.";
         this.navi(text.length > 280 ? `${text.slice(0, 280)}…` : text, "Reading aloud · say stop to interrupt");
         await this.say(text);
         return;
@@ -1699,7 +1890,9 @@ export class Controller {
       }
       case "misheard": {
         const row = await markLastMisheard();
-        const text = row?.heard ? `Sorry. I heard “${row.heard}”. I've noted it, so it can be fixed.` : "I haven't heard a spoken command yet.";
+        // The wrong command is also taken back.
+        const undone = row?.heard ? await this.undoLast(this.runs - 1).catch(() => null) : null;
+        const text = row?.heard ? `Sorry. I heard “${row.heard}”. ${undone ? `${undone}. What would you like?` : "I've noted it, so it can be fixed."}` : "I haven't heard a spoken command yet.";
         this.navi(text);
         await this.say(text);
         return;

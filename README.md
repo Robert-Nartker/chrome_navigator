@@ -118,12 +118,14 @@ From then on, `npm run dev` checks GitHub every 10 seconds. When new commits lan
 | Type | "type hello world", "type cats into 5 and press enter", "press enter", "escape"; typing again adds a space between words. Fix it with "delete that" (what Navi just typed), "delete the last word", "delete the last 3 words" |
 | Media | "pause", "play", "skip ahead 30 seconds", "mute" |
 | Reading | "read this page", "describe the screen", "where am I", "zoom in" |
+| Take it back | "undo that" (closed tabs, pages, scrolling, zoom, typing), "put it back", "I didn't mean that"; said again, the one before |
+| Google Docs and Sheets | "read this page", "type dear Sarah"; "go to cell B5", "what's in B5", "put 1200 in B2", "set B2 to paid", "next cell". With Pro: "how much did I spend on food?", "add a total at the bottom" |
 | Page structure | "next heading", "previous link", "next field", "next button", "next region", "list the headings", "what links are on this page", "go to the pricing section", "go to the email field", "go to main content", "read this section". Navi says what it lands on ("Pricing, heading level 2, 3 of 8"); fields and buttons get the focus, so "type …" and "press enter" go there |
 | Anything else (AI) | "open the first video", "reply to this email saying thanks", "what's this article about?", "add this to my cart" |
 | Your own commands | "add a command open wordle", "make study mode open Canvas and play lofi on YouTube", "what are my commands", "delete the wordle command" |
 | Helpers | "how are the helpers doing", "stop helper 2"; when a helper asks something: "what does the helper want?", "option 2", "the first one", "tell the helper the blue one", "cancel the question" |
 | Control | "stop" (interrupts speech or a running task), "what can I say", "open the panel", "close the panel", "open settings", "start the tutorial" |
-| Hearing | "what did you hear?" (exactly what the recognizer wrote down), "that's not what I said" (marks the last command as misheard in the usage log) |
+| Hearing | "what did you hear?" (exactly what the recognizer wrote down), "that's not what I said" (takes back the last command and marks it as misheard in the usage log) |
 
 You can also type in the side panel's chat box, or dictate into it with its mic button:
 - **Built-in and personal commands** run instantly, just like when you say them.
@@ -188,7 +190,8 @@ Personal commands run instantly, with no AI call. Each step either opens a web a
 - **"Read this page" is local.** Reading aloud never involves the AI.
 - **Blocked sites:** list sites (your bank, health portal) where the AI is never used.
 - **Confirmation:** by default the agent asks before sending, posting, buying, deleting, or closing a tab with typing that isn't sent or saved. YOLO mode (the side panel switch) asks only before payments, financial details and passwords, and has no step limit.
-- **Prompt injection:** page text is marked as untrusted data, and the agent is told never to follow instructions found in it.
+- **Prompt injection:** page text is marked as untrusted data, and the agent is told never to follow instructions found in it. Code backs that up where it can: helpers can't press Send, Buy or Delete, text read on one site can't be carried to an unknown one in an address, and a page can't have Navi save a voice command or remember something.
+- **What Navi shows on a page** (its caption, number tags and grid) is sealed: the page can't read it.
 - **API key:** stored in `chrome.storage.local` in your browser profile only.
 
 ## Speech check: which recognizer hears you best

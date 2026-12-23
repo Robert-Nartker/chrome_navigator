@@ -1,5 +1,6 @@
 node_modules/
 dist/
+.navi-test-build/
 test-results/
 playwright-report/
 .env

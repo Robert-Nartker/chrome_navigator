@@ -10,9 +10,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { KOKORO, KOKORO_STAND_INS } from "./fake-models";
-import { CHROMIUM } from "./helpers";
+import { DIST, CHROMIUM } from "./helpers";
 
-const DIST = path.resolve("dist");
 
 type Fixtures = {
   /** A WAV file the fake microphone plays once (instead of its default beeps). */

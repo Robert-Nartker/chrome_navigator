@@ -629,3 +629,6 @@ details pre code { background: none; padding: 0; }
   .hero-grid { gap: 44px; }
 }
 @media (max-width: 760px) { .chapters { grid-template-columns: repeat(2, 1fr); } }
+
+/* Install steps for the store or the zip (script.js). */
+[hidden] { display: none !important; }

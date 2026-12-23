@@ -101,6 +101,8 @@ export async function createResponse(
   body: Record<string, unknown>,
   signal: AbortSignal,
   timeoutMs: number,
+  /** Tries after the first, for failures that usually pass (none where a quick "no answer" is better). */
+  retries = RETRY_WAITS_MS.length,
 ): Promise<OpenAIResponse> {
   const payload = JSON.stringify({ store: false, ...(modelInfo(String(body.model)).explicitCache ? withCacheMarks(body) : body) });
   const deadline = AbortSignal.timeout(timeoutMs);
@@ -117,7 +119,7 @@ export async function createResponse(
       if (signal.aborted) throw err;
       if (deadline.aborted) throw new OpenAIError("OpenAI took too long to answer. Try again in a moment.", 0);
       // A dropped connection (Wi-Fi blip, sleep): try again before giving up.
-      if (attempt < RETRY_WAITS_MS.length) {
+      if (attempt < retries) {
         await pause(RETRY_WAITS_MS[attempt], signal);
         continue;
       }
@@ -129,7 +131,7 @@ export async function createResponse(
     const credit = res.status === 429 || detail?.code === "insufficient_quota" ? outOfCreditMessage(`${detail?.code ?? ""} ${detail?.message ?? ""}`) : null;
     if (credit) throw new OpenAIError(credit, 429);
     // Busy or a hiccup on OpenAI's side: these usually pass in a second.
-    if ((res.status === 429 || res.status >= 500) && attempt < RETRY_WAITS_MS.length) {
+    if ((res.status === 429 || res.status >= 500) && attempt < retries) {
       const asked = Number(res.headers.get("retry-after")) * 1000;
       await pause(Number.isFinite(asked) && asked > 0 ? Math.min(asked, 5000) : RETRY_WAITS_MS[attempt], signal);
       continue;

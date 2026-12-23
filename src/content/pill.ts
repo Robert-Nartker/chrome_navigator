@@ -2,6 +2,7 @@
 // and its latest reply, so Navi can be used with the side panel closed. It never takes clicks, and hides
 // while Navi is asleep or off (the toolbar badge shows that).
 
+import { ownContainer } from "./own";
 import type { PillUpdate } from "../lib/messages";
 
 let host: HTMLElement | null = null;
@@ -96,8 +97,9 @@ export function pillLook(u: PillUpdate): Look | null {
 function ensurePill(): HTMLDivElement {
   if (pill && host?.isConnected) return pill;
   placeDirty = true;
-  host = document.createElement("navi-pill");
-  const root = host.attachShadow({ mode: "open" });
+  const made = ownContainer("pill");
+  host = made.host;
+  const root = made.root;
   const style = document.createElement("style");
   style.textContent = STYLE;
   pill = document.createElement("div");

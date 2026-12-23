@@ -1,0 +1,265 @@
+[
+ {
+  "id": "park-plan",
+  "site": "https://www.nps.gov/grca/index.htm",
+  "commands": [
+   "is the south rim open in winter and do I need a reservation"
+  ],
+  "check": {
+   "reply": "open"
+  }
+ },
+ {
+  "id": "park-ranger-email",
+  "site": "https://www.nps.gov/yose/index.htm",
+  "commands": [
+   "how do I contact them by phone"
+  ],
+  "check": {
+   "reply": "\\d{3}"
+  }
+ },
+ {
+  "id": "park-compare",
+  "site": "https://www.nps.gov/index.htm",
+  "commands": [
+   "which is bigger, Yellowstone or Death Valley"
+  ],
+  "check": {
+   "reply": "Death Valley"
+  }
+ },
+ {
+  "id": "shop-filter",
+  "site": "https://www.allbirds.com/collections/mens-shoes",
+  "commands": [
+   "only show me the ones in black"
+  ],
+  "check": {
+   "page": "/black|filter|color/i.test(location.href + document.body.innerText)"
+  }
+ },
+ {
+  "id": "shop-product",
+  "site": "https://www.allbirds.com/collections/womens-shoes",
+  "commands": [
+   "open the second pair and tell me what it's made of"
+  ],
+  "check": {
+   "page": "/products/.test(location.href)"
+  }
+ },
+ {
+  "id": "shop-gift",
+  "site": "https://www.allbirds.com/",
+  "commands": [
+   "I need a gift for my dad under 50 dollars"
+  ],
+  "check": {
+   "reply": "\\$\\d+"
+  }
+ },
+ {
+  "id": "shop-cart-remove",
+  "site": "https://www.allbirds.com/collections/socks",
+  "commands": [
+   "add a pair of socks to my cart",
+   "actually take it out"
+  ],
+  "check": {
+   "reply": "remov|empty|took"
+  }
+ },
+ {
+  "id": "news-summary",
+  "site": "https://www.nasa.gov/news/",
+  "commands": [
+   "what's the most important thing on this page"
+  ],
+  "check": {
+   "reply": ".{40,}"
+  }
+ },
+ {
+  "id": "nasa-search",
+  "site": "https://www.nasa.gov/",
+  "commands": [
+   "search for black holes on this site and open the first result"
+  ],
+  "check": {
+   "page": "/black|search/i.test(location.href)"
+  }
+ },
+ {
+  "id": "nasa-mars-moons",
+  "site": "https://science.nasa.gov/mars/",
+  "commands": [
+   "how many moons does it have and what are they called"
+  ],
+  "check": {
+   "reply": "Phobos.*Deimos|Deimos.*Phobos"
+  }
+ },
+ {
+  "id": "zoo-parking",
+  "site": "https://nationalzoo.si.edu/",
+  "commands": [
+   "how much is parking"
+  ],
+  "check": {
+   "reply": "\\$\\s?\\d+"
+  }
+ },
+ {
+  "id": "zoo-kids",
+  "site": "https://nationalzoo.si.edu/",
+  "commands": [
+   "what's fun for a five year old there"
+  ],
+  "check": {
+   "reply": ".{40,}"
+  }
+ },
+ {
+  "id": "bird-guide",
+  "site": "https://www.audubon.org/",
+  "commands": [
+   "look up the bald eagle in the bird guide"
+  ],
+  "check": {
+   "page": "/eagle/i.test(location.href)"
+  }
+ },
+ {
+  "id": "bird-sound",
+  "site": "https://www.audubon.org/field-guide/bird/bald-eagle",
+  "commands": [
+   "what does it eat"
+  ],
+  "check": {
+   "reply": "fish"
+  }
+ },
+ {
+  "id": "wwf-facts",
+  "site": "https://www.worldwildlife.org/species/tiger",
+  "commands": [
+   "how many are left in the wild"
+  ],
+  "check": {
+   "reply": "\\d"
+  }
+ },
+ {
+  "id": "wiki-find",
+  "site": "https://en.wikipedia.org/wiki/Ohio_State_University",
+  "commands": [
+   "how many students go here"
+  ],
+  "check": {
+   "reply": "\\d\\d,?\\d{3}"
+  }
+ },
+ {
+  "id": "wiki-jump",
+  "site": "https://en.wikipedia.org/wiki/Ohio_State_University",
+  "commands": [
+   "take me to the part about football"
+  ],
+  "check": {
+   "page": "scrollY > 1000 || /football/i.test(location.href)"
+  }
+ },
+ {
+  "id": "wiki-two",
+  "site": "https://en.wikipedia.org/wiki/Main_Page",
+  "commands": [
+   "open the articles on cats and dogs in separate tabs"
+  ],
+  "check": {
+   "reply": "."
+  }
+ },
+ {
+  "id": "wiki-back-forth",
+  "site": "https://en.wikipedia.org/wiki/Cat",
+  "commands": [
+   "open the dog article",
+   "go back",
+   "how long do they live"
+  ],
+  "check": {
+   "reply": "\\d+"
+  }
+ },
+ {
+  "id": "wiki-summary-short",
+  "site": "https://en.wikipedia.org/wiki/Photosynthesis",
+  "commands": [
+   "explain this like I'm ten"
+  ],
+  "check": {
+   "reply": "sun|light"
+  }
+ },
+ {
+  "id": "hn-find",
+  "site": "https://news.ycombinator.com/",
+  "commands": [
+   "is there anything about AI on here"
+  ],
+  "check": {
+   "reply": ".{15,}"
+  }
+ },
+ {
+  "id": "hn-author",
+  "site": "https://news.ycombinator.com/",
+  "commands": [
+   "who posted the third story and how long ago"
+  ],
+  "check": {
+   "reply": "ago|hour|minute|day"
+  }
+ },
+ {
+  "id": "natgeo-topic",
+  "site": "https://www.nationalgeographic.com/",
+  "commands": [
+   "find me an article about sharks"
+  ],
+  "check": {
+   "page": "/shark/i.test(location.href)"
+  }
+ },
+ {
+  "id": "vague-1",
+  "site": "https://en.wikipedia.org/wiki/Red_panda",
+  "commands": [
+   "what am I looking at"
+  ],
+  "check": {
+   "reply": "panda"
+  }
+ },
+ {
+  "id": "vague-2",
+  "site": "https://www.allbirds.com/",
+  "commands": [
+   "get rid of this popup"
+  ],
+  "check": {
+   "reply": "."
+  }
+ },
+ {
+  "id": "not-for-navi",
+  "site": "https://en.wikipedia.org/wiki/Red_panda",
+  "commands": [
+   "honey did you feed the dog"
+  ],
+  "check": {
+   "reply": "^$|didn't catch|not sure|."
+  }
+ }
+]

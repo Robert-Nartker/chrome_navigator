@@ -27,6 +27,11 @@ export interface LogEntry {
   thread?: string;
 }
 
+/** Whether a message comes from Navi's own pages or worker, not its script on a web page. */
+export function fromNavi(sender?: chrome.runtime.MessageSender): boolean {
+  return !!sender?.url?.startsWith(chrome.runtime.getURL(""));
+}
+
 export interface EarsState {
   /** The mic is on. */
   listening: boolean;

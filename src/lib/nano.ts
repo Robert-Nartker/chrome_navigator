@@ -14,6 +14,8 @@ export interface NanoRequest {
   schema?: object;
   /** A JPEG data URL (e.g. a screenshot) to look at along with the text. */
   image?: string;
+  /** How long to wait for the answer (a quick check waits less than a chat). */
+  answerMs?: number;
 }
 
 /** What each status means for the user, and what to do. */
@@ -167,7 +169,13 @@ export async function runNano(req: NanoRequest): Promise<string> {
       void creating.then((late) => late.destroy()).catch(() => undefined);
     });
   }
-  const session = await within(base.then((b) => b.clone()), NANO_START_MS);
+  // One that hangs is thrown away, so the next request starts a new one instead of waiting on it again.
+  const drop = () => {
+    if (sessions.get(key) !== base) return;
+    sessions.delete(key);
+    void base.then((s) => s.destroy()).catch(() => undefined);
+  };
+  const session = await within(base.then((b) => b.clone()), NANO_START_MS, drop);
   try {
     const input = req.image
       ? [
@@ -183,8 +191,11 @@ export async function runNano(req: NanoRequest): Promise<string> {
     const stop = new AbortController();
     return await within(
       session.prompt(input, { ...(req.schema ? { responseConstraint: req.schema } : {}), signal: stop.signal }),
-      NANO_ANSWER_MS,
-      () => stop.abort(),
+      req.answerMs ?? NANO_ANSWER_MS,
+      () => {
+        stop.abort();
+        drop();
+      },
     );
   } finally {
     session.destroy();

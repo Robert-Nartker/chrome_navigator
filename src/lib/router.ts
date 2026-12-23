@@ -24,10 +24,11 @@ const TIMEOUT_MS = 5000;
 export const BUILT_IN_COMMANDS = `scroll down / up / to the top / to the bottom (optionally "a little", "a lot"); page up / page down
 again (also "one more time"; and "a little more" after a scroll, zoom or volume change): repeats the last command
 switch to pro; switch to free; am I on free or pro
+in a Google Sheet: go to cell B5; what's in B5; put <value> in B5; set B5 to <value> (replaces it); next cell; cell below
 start scrolling (auto-scroll); stop scrolling; scroll faster; scroll slower
 go back; go back <n> pages; go forward; refresh; go home (site home page); next page (pagination)
 new tab; new window; close tab (the current one); close <site or title> tab; close other tabs (also "close all tabs except this one"); duplicate tab; pin tab; next tab; previous tab; first tab; last tab; switch back; reopen closed tab; switch to tab <n>; switch to <site or title>; what tabs are open
-find <text> (on this page); find next; select all; undo; clear it; new line; delete that (what Navi just typed); delete the last word; delete the last <n> words; print
+find <text> (on this page); find next; select all; undo (also "undo that", "put it back": takes back whatever Navi's last command did); clear it; new line; delete that (what Navi just typed); delete the last word; delete the last <n> words; print
 what did you say; what did you hear (what the recognizer wrote down); that's not what I said (marks the last command misheard); talk louder; talk quieter; talk faster; talk slower; what time is it; what's the date
 open <site or URL> (opens it in a new tab); go to <site or URL> (in this tab); search for <query>; search <youtube|amazon|wikipedia|reddit|github|maps|spotify|images> for <query> (optionally "in a new tab"); search this site for <query>
 flags (numbered tags on everything clickable); hide flags; click <number>; click <button or link name>; hover over <name>; hover <number> (menus that open under the mouse)

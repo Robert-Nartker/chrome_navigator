@@ -2,6 +2,37 @@
 
 What changed in Navi, newest first. Planned work is in [ROADMAP.md](ROADMAP.md); when a roadmap item ships, it moves here.
 
+## 2026-12-23
+
+A night of trying to break Navi: three independent reviews (security, the new setup, 3,621 written-out requests through the parser), 53 everyday tasks on real websites, and what they turned up.
+
+**New**
+
+- **"Undo that."** Takes back whatever Navi's last command did: closed tabs come back, a tab it opened closes, the page before returns, scrolling and zoom go back to where they were, typed text comes out. Said again, it takes back the one before (up to five). Also "put it back", "I didn't mean that", "that's not what I wanted"; and "that's not what I said" now undoes the wrong command as well as noting it. (Before, "undo" only undid typing, and said "undone" whether or not it had.)
+- **Google Docs and Sheets.** Google draws these files itself, so Navi saw only their menus. Now it reads them exactly, through Google's own export of the open file, with totals worked out in code (an AI adding up a column gets it wrong). By voice, with no AI: "go to cell B5", "what's in B5", "put 1200 in B2", "set B2 to paid", "next cell", and "type …" in a Doc or the selected cell. The AI can fill rows of cells and write in documents. It never replaces a cell that has something in it unless asked, and what it writes is checked by reading the file back: if one way of typing didn't arrive, it tries the other, and if neither did, it says so. *Tested against stand-ins for Google's editors, not the real ones (they need a Google account).*
+
+**Faster**
+
+- **Simple requests take one AI call instead of two.** Each action now carries the reply to give once it works, so Navi doesn't ask the AI again just to hear "Done". Code checks that the action really worked (nothing failed, and the page changed) before the reply counts. On NaviBench's 23 tasks run three times: 68 of 69, median 3.2 s (4.2 s before, the same night), $0.0034 a task (was $0.0053).
+- **One question for several messages.** "Reply to everyone who asked me a question" asks once for all of them, not before each.
+
+**Fixed**
+
+- **A new computer stayed deaf.** In the setup from December 16, allowing the mic before speech recognition was downloaded left Navi not listening, in the practice step and after. Navi now starts listening as soon as the download is done.
+- **Setup talks through Navi's own voice**, which its ears know, so what the page says no longer wakes Navi or runs as a command. The welcome is read aloud too. Failed downloads can be tried again, "Start when Chrome opens" keeps what was chosen before, and choosing Free no longer switches a key added meanwhile back to Free.
+- **"Perfect", "sounds good", "keep going" and "number two" answer Navi's question.** "Yes" did since December 16, but words that are commands elsewhere still ran as those: "sounds good" to "Send it?" did nothing, and "number two" clicked the page's second element. "Cancel" now closes the question, so a "yeah" to someone else a minute later can't send the email, and a question belongs to its thread.
+- **"Do that again" after an AI task** repeated the built-in command from before it ("close tab": one more tab).
+- **Commands that did the wrong thing:** "close tab 3" closed the current tab; "play sleep sounds" put Navi to sleep; "pizza" paused, "later" turned Navi's voice up, "next video" jumped to a heading; "stop scrolling down" scrolled down, "scroll back" went further down; "type I'll be there in 10" typed into field 10; "open chat gpt" looked for a thread called "gpt"; "close this" closed the whole tab when a pop-up was meant. And about 40 everyday phrasings that waited for the AI now run at once.
+- **Overheard talk that resembles a command** ("close enough", "hit the road") goes past the router like other talk, instead of straight to the main AI.
+- **"Reopen tab"** no longer brings back a tab Navi used for a search, or a helper's window.
+- **Navi Free:** an on-device AI that hangs is thrown away and started fresh, instead of every request waiting on it.
+
+**Safer**
+
+- **Web pages can't read Navi's caption.** It shows what you say and what Navi answers, and any page could look into it. The caption, number tags and grid are now sealed.
+- **Checks in code, not only in the AI's instructions:** helpers can't press Send, Post, Buy or Delete; a site with the AI turned off can't be read in the middle of a task either (and its tab titles aren't sent); an address that would carry text from one site to an unknown other one isn't opened; and a voice command is only saved when the user talked about one, never one that would catch everything they say.
+- **"Switch to Gmail"** goes to Gmail, not to a page that calls itself Gmail. Card numbers and one-time codes in forms aren't sent to the AI. What a page said can't end up in Navi's memory as something you said.
+
 ## 2026-12-16
 
 From the first people using Navi from the Chrome Web Store (a family member, a friend, the owner).

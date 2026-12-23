@@ -21,6 +21,7 @@ import {
   type WorkerHello,
   type WorkerRequest,
   type WorkerState,
+  fromNavi,
 } from "../lib/messages";
 import type { CommandMetric } from "../lib/metrics";
 import { DEFAULT_SETTINGS, type Settings, loadSettings, onSettingsChanged, activeSettings } from "../lib/settings";
@@ -485,9 +486,15 @@ async function offerTutorialOnce() {
   controller.announce(`Hi, I'm ${name}, and I'm listening. For a two-minute tour of what I can do, ${how}.`);
 }
 
+/** Web pages' scripts get none of Navi's storage (the API keys, the log): they don't use it. */
+for (const area of [chrome.storage.local, chrome.storage.sync]) void area.setAccessLevel?.({ accessLevel: "TRUSTED_CONTEXTS" }).catch(() => undefined);
+
 type Message = EarsEvent | WorkerRequest | { type: "navi:mic-granted"; quiet?: boolean } | { type: "pill:hello" } | { type?: undefined };
 
 function onMessage(msg: Message, sendResponse: (response?: unknown) => void, sender?: chrome.runtime.MessageSender): boolean {
+  // Requests come from Navi's own pages. The script on web pages only ever says hello: anything else from
+  // there would be a page that broke out of Chrome's isolation.
+  if (msg.type !== "pill:hello" && !fromNavi(sender)) return false;
   switch (msg.type) {
     case "ears:ready":
       markReady?.();
@@ -586,7 +593,11 @@ function onMessage(msg: Message, sendResponse: (response?: unknown) => void, sen
       // Setup just allowed the mic: Navi turns on, and once it hears, offers the tour.
       // (The setup steps go on to a practice round and offer the tour at the end: "quiet".)
       offerTutorial = !msg.quiet;
-      void (worker.listening ? Promise.resolve() : setListening(true, true)).then(maybeOfferTutorial);
+      void (worker.listening ? Promise.resolve() : setListening(true, true)).then(() => {
+        // Setup goes on talking to the user: Navi waits for its name, so none of that counts as a command.
+        if (msg.quiet) return sendEars({ type: "ears:session", action: "sleep" });
+        maybeOfferTutorial();
+      });
       return false;
     case "navi:tutorial":
       void controller.tutorialAction(msg.action).finally(() => sendResponse(true));

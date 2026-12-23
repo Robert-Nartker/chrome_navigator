@@ -9,9 +9,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { installFakeRecognizer } from "./fake-speech";
-import { CHROMIUM, startServer, unmarked } from "./helpers";
+import { DIST, CHROMIUM, startServer, unmarked } from "./helpers";
 
-const DIST = path.resolve("dist");
 const SCREENSHOTS = path.resolve("docs/screenshots");
 
 type Fixtures = {
@@ -1052,8 +1051,8 @@ test.describe("live caption", () => {
     const ears = await earsPage(panel);
     await panel.close();
     await site.bringToFront();
-    const pill = site.locator("navi-pill .pill");
-    const text = site.locator("navi-pill .text");
+    const pill = site.locator("[data-navi=pill] .pill");
+    const text = site.locator("[data-navi=pill] .text");
     const badge = () =>
       context.serviceWorkers().find((w) => w.url().includes(extensionId))!.evaluate(() => chrome.action.getBadgeText({}));
 
@@ -1080,7 +1079,7 @@ test.describe("live caption", () => {
     const pillProblems = await site.evaluate(async () => {
       const axe = (window as unknown as { axe: { run(c: unknown, o: unknown): Promise<{ violations: { id: string; nodes: { target: unknown[] }[] }[] }> } }).axe;
       const r = await axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] } });
-      return r.violations.flatMap((v) => v.nodes.map((n) => `${v.id} at ${JSON.stringify(n.target)}`)).filter((p) => p.includes("navi-"));
+      return r.violations.flatMap((v) => v.nodes.map((n) => `${v.id} at ${JSON.stringify(n.target)}`)).filter((p) => p.includes("data-navi"));
     });
     expect(pillProblems).toEqual([]);
 
@@ -1531,7 +1530,7 @@ test.describe("listening log", () => {
     await hear(panel, "go to the top", false);
     await expect.poll(() => site.evaluate(() => scrollY)).toBe(0);
     await hear(panel, "that's not what I said", true);
-    await expect(navi.last()).toHaveText("Sorry. I heard “go to the top”. I've noted it, so it can be fixed.");
+    await expect(navi.last()).toHaveText("Sorry. I heard “go to the top”. Back where you were on the page. What would you like?");
     type Row = { command: string; heard?: string; alternatives?: string; ending?: string; speechMs?: number; waitMs?: number; misheard?: boolean };
     const rows = await panel.evaluate(async () => ((await chrome.storage.local.get("metrics")).metrics ?? []) as Row[]);
     expect(rows.some((r) => JSON.stringify(r).includes("dinner"))).toBe(false);

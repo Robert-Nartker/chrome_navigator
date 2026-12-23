@@ -11,6 +11,7 @@
 // change Navi); they prepare things and report back.
 
 import { NaviAgent } from "./agent";
+import { closedNavis } from "./browser";
 import type { Settings } from "./settings";
 
 export const HELPER_RULES = {
@@ -167,6 +168,7 @@ export class Helpers {
       inbox: [],
     };
     if (req.url) {
+      if (!/^https?:\/\//i.test(req.url)) throw new Error("A helper can only start on a website.");
       // Its own window, opened behind the user's: it never takes focus.
       const win = await chrome.windows.create({ url: req.url, focused: false });
       helper.window = win?.id;
@@ -254,6 +256,8 @@ export class Helpers {
       this.answers.get(helper.id)?.(null);
       helper.ended = Date.now();
       if (helper.window !== undefined && !(helper.status === "done" && helper.keepOpen)) {
+        // "Reopen tab" is for the user's own closed tabs, not a helper's window.
+        for (const t of await chrome.tabs.query({ windowId: helper.window }).catch(() => [])) closedNavis(t.url);
         await chrome.windows.remove(helper.window).catch(() => undefined);
       }
       this.deps.onEnd(helper);

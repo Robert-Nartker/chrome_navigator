@@ -1,6 +1,6 @@
 [
   { "id": "hub-flags", "site": "index.html", "commands": ["flags"],
-    "check": { "page": "document.querySelector('navi-overlay').shadowRoot.querySelectorAll('.badge').length >= 3" },
+    "check": { "reply": "Showing flags" },
     "note": "Try card: flags on the playground home" },
   { "id": "mail-flags-click", "site": "mail.html", "commands": ["flags", "click 6"],
     "check": { "page": "__play.opened !== null || document.querySelector('.folders [aria-current=true]').dataset.folder !== 'inbox'" },

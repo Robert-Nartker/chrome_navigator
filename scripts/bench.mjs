@@ -351,7 +351,12 @@ async function runAgentTask(task) {
   // Tabs an earlier run opened (a search, another site) would carry over and steer this one: close them.
   for (const p of context.pages()) if (p !== site && p !== panel) await p.close().catch(() => undefined);
   await site.bringToFront();
-  await site.goto(/^https?:/.test(task.site) ? task.site : `${base}/${task.site}`);
+  try {
+    await site.goto(/^https?:/.test(task.site) ? task.site : `${base}/${task.site}`);
+  } catch (err) {
+    // A site that can't be reached (a network that blocks it) isn't Navi's doing, and doesn't end the run.
+    return { task: task.id, success: false, paths: "", ms: 0, wallMs: 0, steps: 0, costUsd: 0, reply: "", error: `didn't load: ${String(err.message ?? err).split("\n")[0]}` };
+  }
   await site.click("body", { position: { x: 1, y: 1 } }).catch(() => undefined);
   await panel.evaluate(() => window.navi.resetConversation());
   if (args["fresh-thread"]) {
@@ -397,7 +402,7 @@ async function runAgentTask(task) {
     wallMs,
     steps: metrics.reduce((sum, m) => sum + (m.steps ?? 0), 0),
     costUsd: metrics.reduce((sum, m) => sum + (Number.isFinite(m.costUsd) ? m.costUsd : 0), 0),
-    reply: reply.slice(0, 160),
+    reply: reply.slice(0, 400),
     error: error ?? metrics.find((m) => m.error)?.error ?? null,
   };
 }

@@ -33,7 +33,7 @@ export async function askQuick(req: QuickRequest): Promise<QuickReply> {
   const { provider } = modelInfo(req.model);
   const { text, usage } =
     provider === "chrome"
-      ? { text: await askNano({ system: req.system, text: req.text, schema: req.schema }), usage: NO_USAGE }
+      ? { text: await askNano({ system: req.system, text: req.text, schema: req.schema, answerMs: 2 * req.timeoutMs }), usage: NO_USAGE }
       : provider === "openai"
         ? await askOpenAI(req)
         : await askClaude(req);
@@ -78,6 +78,8 @@ async function askOpenAI(req: QuickRequest) {
     },
     req.signal,
     req.timeoutMs,
+    // A quick check that fails is skipped (the main AI, which does try again, takes it from there).
+    0,
   );
   return { text: outputText(response).text, usage: usageOf(response) };
 }

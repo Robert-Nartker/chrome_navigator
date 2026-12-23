@@ -8,6 +8,7 @@ process.env.PW_CHROMIUM_ATTACH_TO_OTHER = "1";
 
 export default defineConfig({
   testDir: "tests/e2e",
+  globalSetup: "./tests/e2e/global-setup.ts",
   timeout: 45_000,
   workers: 1,
   reporter: "list",

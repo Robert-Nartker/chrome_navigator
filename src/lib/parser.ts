@@ -17,7 +17,8 @@ export type Intent =
   | { type: "forward" }
   | { type: "reload" }
   | { type: "newTab" }
-  | { type: "closeTab" }
+  /** `index`: the third tab, not the one in front. */
+  | { type: "closeTab"; index?: number }
   | { type: "closeNamedTab"; query: string; saidTab: boolean }
   | { type: "nextTab" }
   | { type: "prevTab" }
@@ -64,6 +65,8 @@ export type Intent =
   | { type: "repeat" }
   /** "That's not what I said": the last spoken command is marked misheard in the usage log. */
   | { type: "misheard" }
+  /** "Undo that", "put it back": whatever Navi's last command changed. ("Undo" alone may be about typing.) */
+  | { type: "undoLast" }
   /** "What did you hear?": exactly what the recognizer wrote down last time. */
   | { type: "whatHeard" }
   /** Moving through the page's structure, as screen reader users do: "next heading", "list links", "go to the email field". */
@@ -121,7 +124,7 @@ export type GridCommand =
   | { type: "show" };
 
 const LEADING_FILLER =
-  /^(?:(?:ok(?:ay)?|hey|so|um+|uh+|please|now|and|then|alright|all right|can you|could you|would you|will you|i want to|i'd like to|i would like to|let's|lets|go ahead and|just)\s+)+/;
+  /^(?:(?:ok(?:ay)?|hey|so|um+|uh+|please|now|and|then|alright|all right|can you|could you|would you|will you|i want to|i'd like to|i would like to|let's|lets|go ahead and|just)\s+)+(?!(?:go home|live here|work here|stay here)$)/;
 const TRAILING_FILLER = /\s+(?:please|for me|now|thanks|thank you)$/;
 
 export function normalize(text: string): string {
@@ -233,6 +236,10 @@ const ENGINE_NAMES = Object.keys(SEARCH_ENGINES)
   .map(escapeRegExp)
   .join("|");
 
+/** What follows "search" in talk, not a thing to look up ("search it", "google him"). */
+const NOT_A_QUERY = /^(?:it|that|this|him|her|them|there|again|something|something else|(?:it|him|her) up|(?:the )?(?:web|internet)|bar|box|button|results|search)$| (?:i mean|no wait|no sorry|sorry i meant) /;
+/** "…in the bird guide", "…in my notes": a place to look that isn't the web, so the AI finds it. */
+const IN_ITS_PLACE = / (?:in|on|from) (?:the|this|my|their|our) (?:\w+ ){0,2}(?:guide|app|menu|list|catalog(?:ue)?|library|dictionary|directory|database|section|archive|book|inbox|e-?mails?|notes|calendar|contacts|documents?|files?|sheet|table|index|glossary)$/;
 type Rule = [RegExp, (m: RegExpMatchArray) => Intent | null];
 
 /** How people name the parts of a page they move through. */
@@ -281,7 +288,7 @@ const RULES: Rule[] = [
     action: "answer",
     option: ["first", "second", "third", "fourth"].indexOf(m[1]) + 1,
   })],
-  [new RegExp(`^(?:tell (?:the )?helper(?: ${N})?(?: that)?|the answer is|other)[,:]? (.+)$`), (m) => ({
+  [new RegExp(`^(?:tell (?:the )?helper(?: ${N})?(?: that)?|the answer is|other(?! (?:tabs?|windows?|threads?|pages?|side|than|people|stuff)\\b))[,:]? (.+)$`), (m) => ({
     type: "helperQuestion",
     action: "answer",
     text: m[2],
@@ -294,7 +301,7 @@ const RULES: Rule[] = [
   [/^(?:use|switch to|try|turn on)(?: the)? (?:whisper|whisperer|whispers)(?: recogni[sz]er| speech recognition)?$/, () => ({ type: "recognizer", to: "whisper" })],
   // "Cohere" (co-HEER) comes back as "co here", "cohear", "coherent"…
   [/^(?:use|switch to|try|turn on)(?: the)? (?:cohere|co-? ?here|co-? ?hear|cohear|coheer|coherent|cohere transcribe)(?: recogni[sz]er| speech recognition)?$/, () => ({ type: "recognizer", to: "cohere" })],
-  [/^(?:use|switch to|switch back to|go back to|try)(?: the)? chrome(?:'s|s)?(?: own)?(?: recogni[sz]er| speech recognition| speech)?$/, () => ({ type: "recognizer", to: "chrome" })],
+  [/^(?:use|switch to|switch back to|go back to(?= .*(?:recogni|speech))|try)(?: the)? chrome(?:'s|s)?(?: own)?(?: recogni[sz]er| speech recognition| speech)?$/, () => ({ type: "recognizer", to: "chrome" })],
   // Navi's voice garbled (a graphics-chip bug): back to the processor, where it always sounds right.
   [/^(?:your |the |navi'?s )?voice (?:sounds |is )(?:garbled|broken|distorted|weird|wrong|messed up|scrambled|robotic)$|^(?:run|put|move|switch) (?:your|the|navi'?s) voice (?:on|to) the (?:processor|cpu)$|^use the (?:processor|cpu) for (?:your|the|navi'?s) voice$/, () => ({ type: "voiceChip", to: "processor" })],
   [/^(?:switch|change|go|move|upgrade)(?: navi)? (?:to|over to) (?:navi )?pro(?: mode)?$|^(?:use|turn on|start|enable) (?:navi )?pro(?: mode)?$|^(?:switch|change|go)(?: navi)? to (?:the )?paid (?:mode|version|one)$/, () => ({ type: "aiMode", to: "pro" })],
@@ -336,8 +343,8 @@ const RULES: Rule[] = [
     title: m[1] ? titleCase(m[1]) : undefined,
   })],
   [/^(?:clear|reset) (?:the |this |my )?(?:chat|conversation)$/, () => ({ type: "newThread" })],
-  [/^(?:(?:go |switch |jump |move )?back to|switch to|go to|change to|return to|jump to|open|resume) (?:the |my )?(.+?) (?:thread|conversation|chat)$/, (m) => ({ type: "switchThread", name: m[1] })],
-  [/^(?:(?:go )?back to|switch to|go to|open|resume) (?:thread|conversation|chat) (?:number )?(.+)$/, (m) => ({ type: "switchThread", name: m[1] })],
+  [/^(?:(?:go |switch |jump |move )?back to|switch to|go to|change to|return to|jump to|open|resume) (?:the |my )?(.+?) (?:thread|conversation|chat)$/, (m) => /^(?:open|go to|jump to) .* chat$/.test(m[0]) || m[1] === "the" ? null : ({ type: "switchThread", name: m[1] })],
+  [/^(?:(?:go )?back to|switch to|go to|open|resume) (?:thread|conversation|chat) (?!with |g ?p ?t\b)(?:number )?(.+)$/, (m) => ({ type: "switchThread", name: m[1] })],
   [/^(?:the )?(previous|last|other) (?:thread|conversation|chat)$/, (m) => ({ type: "switchThread", name: m[1] })],
   [/^(?:list|show)(?: me)? (?:my |the |all )?(?:my )?(?:threads|conversations|chats)$|^what (?:threads|conversations|chats) (?:do i have|are there)$|^which (?:threads|conversations) do i have$/, () => ({ type: "listThreads" })],
   [/^(?:rename|call|name) (?:this|the) (?:thread|conversation|chat)(?: to)? (.+)$/, (m) => ({ type: "renameThread", title: titleCase(m[1]) })],
@@ -353,7 +360,7 @@ const RULES: Rule[] = [
 
   // Navi's window ("pin navi to this window": Navi keeps working there while you use another one)
   // Recognizers often hear "pin" as "pen", "been", "ping"...; plain phrasings ("stay in this window") avoid the word.
-  [/^(?:pin|pen|pinned|ping|penn|bin|been|pim|keep|lock|stick|stay|attach) (?:navi |navy |yourself |you )?(?:to |in |on |with |at )?(?:this|the current|my current|the) window$|^(?:pin|pen|pinned|ping|been|bin) (?:navi|navy|yourself|you|it) (?:here|to this(?: one)?)$|^(?:make|set) this (?:window )?(?:the |my )?navi(?:'s)? window$|^(?:(?:navi|navy|you) )?(?:work|stay|live) (?:in |on )?(?:this window|here)(?: only)?$|^use this window(?: for navi)?$|^(?:navi|navy|you) (?:stay|work) here$|^this window only$|^window (?:pin|lock) on$/, () => ({ type: "pinWindow", on: true })],
+  [/^(?:pin|pen|pinned|ping|penn|bin|been|pim|keep|lock|stick|stay|attach) (?:navi |navy |yourself |you )?(?:to |in |on |with |at )?(?:this|the current|my current|the) window$|^(?:pin|pen|pinned|ping|been|bin) (?:navi|navy|yourself|you|it) (?:here|to this(?: one)?)$|^(?:make|set) this (?:window )?(?:the |my )?navi(?:'s)? window$|^(?:(?:navi|navy|you) )?(?:work|stay|live) (?:in |on )?this window(?: only)?$|^(?:navi|navy) (?:work|stay|live) here(?: only)?$|^(?:work|stay) here only$|^use this window(?: for navi)?$|^this window only$|^window (?:pin|lock) on$/, () => ({ type: "pinWindow", on: true })],
   [/^(?:unpin|un pin|on pin|and pin|unpinned|unpen|un pen|unlock|release) (?:navi|navy|yourself|you|(?:this|the|navi'?s) window)$|^(?:navi |navy )?follow me(?: around)?$|^follow (?:my|the) (?:focus|window)$|^(?:stop staying|don't stay|stop working only) in (?:this|that|one) window$|^(?:work|go) (?:in )?(?:any|every|whichever) window$|^any window$|^window (?:pin|lock) off$/, () => ({ type: "pinWindow", on: false })],
   [
     /^(?:go to sleep|go back to sleep|back to sleep|sleep|stop listening|you can stop listening(?: now)?|that's all|that is all|goodbye|good bye|bye|(?:thanks|thank you) that's all|dismiss|pause listening)$/,
@@ -378,7 +385,7 @@ const RULES: Rule[] = [
   [/^(?:a (?:bit|little) (?:more|further|lower)|little more|bit more)$/, () => ({ type: "scroll", direction: "down", amount: "small" })],
   [/^(?:up|back up|scroll back up|higher|go higher|up top)$/, () => ({ type: "scroll", direction: "up", amount: "page" })],
   [/^(?:up a (?:bit|little)|a (?:bit|little) (?:higher|up))$/, () => ({ type: "scroll", direction: "up", amount: "small" })],
-  [/^(?:go (?:back )?to )?(?:the )?(?:beginning|start)(?: of (?:the )?page)?$|^back to (?:the )?top$/, () => ({ type: "scroll", direction: "top", amount: "page" })],
+  [/^(?:go (?:back )?to )?(?:the )?(?:beginning|(?<=\b(?:to|the) )start|start(?= of))(?: of (?:the )?page)?$|^(?:go )?back to (?:the )?top(?: of (?:the )?page)?$/, () => ({ type: "scroll", direction: "top", amount: "page" })],
   [/^(?:go to )?(?:the )?end(?: of (?:the )?page)?$/, () => ({ type: "scroll", direction: "bottom", amount: "page" })],
   [/^(?:start|begin|auto) ?scroll(?:ing)?(?: (?:slowly|for me))?$|^scroll (?:slowly|automatically)$|^read mode$/, () => ({ type: "autoScroll", action: "start" })],
   [/^scroll (faster|slower)$/, (m) => ({ type: "autoScroll", action: m[1] as "faster" | "slower" })],
@@ -440,7 +447,7 @@ const RULES: Rule[] = [
   [/^switch back$|^(?:the )?other tab$|^(?:go |switch )?back to (?:the )?(?:other|previous|last) tab$/, () => ({ type: "switchBack" })],
   [/^how many tabs(?: do i have)?(?: open)?$/, () => ({ type: "listTabs" })],
   // A word the recognizer tacks on after it ("close this tab and", "close tab but"; bench/asr) isn't a tab's name.
-  [/^close (?:this |the |current )?tab(?: (?:and|but|is|it|so|then|now|please|uh|um|okay))?$|^close (?:this|this page|this one|the page)(?: please)?$/, () => ({ type: "closeTab" })],
+  [/^close (?:this |the |current )?tab(?: (?:and|but|is|it|so|then|now|please|uh|um|okay))?$|^close (?:this|the) page(?: please)?$/, () => ({ type: "closeTab" })],
   [/^(?:go to |switch to )?(?:the )?(?:next|right) tab$/, () => ({ type: "nextTab" })],
   [/^(?:go to |switch to )?(?:the )?(?:previous|left) tab$/, () => ({ type: "prevTab" })],
   [/^(?:reopen|restore|undo close|bring back)(?: (?:the )?(?:last |closed |last closed )?tab)?$/, () => ({ type: "reopenTab" })],
@@ -453,7 +460,7 @@ const RULES: Rule[] = [
     const index = parseNumber(m[1]);
     return index === null ? null : { type: "switchTab", index };
   }],
-  [/^(?:switch|go back|jump) to (?:the )?(.+?)(?: tab)?$/, (m) => ({ type: "switchTab", query: m[1] })],
+  [/^(?:switch|go back|jump) to (?:the )?(.+?)(?: tab)?$/, (m) => /^(?:a new|another|other|second|third|fourth|it|that|that page|where .*|what .*|(?:beginning|start) of .*)$/.test(m[1]) ? null : ({ type: "switchTab", query: m[1] })],
   [/^(?:what|which) tabs (?:are|do i have)(?: open)?$|^list (?:my |the )?tabs$|^read (?:me )?(?:my |the )?tabs$|^(?:show|tell) me (?:my |the |all my |what )?tabs(?: i have)?(?: open)?$/, () => ({ type: "listTabs" })],
 
   // Mouse grid
@@ -468,7 +475,7 @@ const RULES: Rule[] = [
   // ("Click a 12": recognizers hear a short pause before the number as "a".)
   // ("Click 12s": a plural "s" stuck to the number.)
   [/^click (?:on )?(\d+)s$/, (m) => ({ type: "clickNumber", n: Number(m[1]) })],
-  [new RegExp(`^(?:click|press|tap|select|choose|hit|open)(?: on| a)?(?: number| flag)? ${N}$|^flag ${N}$`), (m) => {
+  [new RegExp(`^(?:click|press|tap|select|choose|hit|open)(?: on| a)?(?:(?: the)? (?:number|flag))? ${N}$|^flag ${N}$`), (m) => {
     const n = parseNumber(m[1] ?? m[2]);
     return n === null ? null : { type: "clickNumber", n };
   }],
@@ -478,12 +485,12 @@ const RULES: Rule[] = [
   }],
 
   // Keys
-  [/^(?:press|hit) (enter|return|escape|tab|space|backspace|up|down|left|right|page up|page down)(?: key)?$/, (m) => {
+  [/^(?:press|hit) (?:the )?(?:arrow )?(enter|return|escape|esc|tab|space|space ?bar|backspace|up|down|left|right|page up|page down)(?: arrow)?(?: key)?$/, (m) => {
     const keys: Record<string, Key> = {
       enter: "Enter", return: "Enter", escape: "Escape", tab: "Tab", space: "Space", backspace: "Backspace",
       up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight", "page up": "PageUp", "page down": "PageDown",
     };
-    return { type: "pressKey", key: keys[m[1]] };
+    return { type: "pressKey", key: keys[m[1].replace(/ ?bar$/, "").replace(/^esc$/, "escape")] };
   }],
   [/^(?:submit|enter)$/, () => ({ type: "pressKey", key: "Enter" })],
   [/^(?:escape|close (?:the |this )?(?:popup|pop up|dialog|menu|modal))$/, () => ({ type: "pressKey", key: "Escape" })],
@@ -500,7 +507,8 @@ const RULES: Rule[] = [
     // "Find the word otter": the word itself.
     /^(?:me|us|a|an|some|any|my|your|out)\b/.test(m[1]) ? null : { type: "find", text: m[1].replace(/^the (?:words?|phrase) (?=\S)/, "") }],
   [/^select (?:all|everything)$/, () => ({ type: "edit", action: "selectAll" })],
-  [/^undo(?: that)?$/, () => ({ type: "edit", action: "undo" })],
+  [/^undo(?: (?:that|it|this))?$/, () => ({ type: "edit", action: "undo" })],
+  [/^undo (?:the |your |my )?last (?:thing|one|command|action|step)$|^put (?:it|that|them) back(?: (?:how|the way) (?:it|they) (?:was|were))?$|^(?:no )?take (?:it|that) back$|^(?:no |oops |sorry )?i didn'?t (?:mean|want|ask for|say) (?:to do )?that$|^(?:no )?(?:that'?s|that is|that was) not what i (?:meant|wanted|asked for)$|^change it back$/, () => ({ type: "undoLast" })],
   // Correcting dictation: what Navi just typed, or the last few words.
   [/^(?:delete|remove|erase) (?:that|what (?:you|i) (?:just )?typed|the last thing (?:you|i) typed)$/, () => ({ type: "edit", action: "deleteLast" })],
   [new RegExp(`^(?:delete|remove|erase) (?:the )?(?:last|previous) (?:${N} )?words?$|^(?:delete|remove|erase) ${N} words?$`), (m) => {
@@ -509,7 +517,7 @@ const RULES: Rule[] = [
     return count && count > 0 && count <= 50 ? { type: "edit", action: "deleteWords", count } : null;
   }],
   [/^(?:clear|erase|empty) (?:the |this )?(?:box|field|text|input|search|it)$|^clear it$/, () => ({ type: "edit", action: "clear" })],
-  [/^(?:new|next) (?:line|paragraph)$/, () => ({ type: "edit", action: "newline" })],
+  [/^(?:new (?:line|paragraph)|next line)$/, () => ({ type: "edit", action: "newline" })],
   [/^print(?: (?:this|the) page)?$/, () => ({ type: "print" })],
   [/^(?:make (?:it|the text|everything) )?(?:bigger|larger)$/, () => ({ type: "zoom", direction: "in" })],
   [/^(?:make (?:it|the text|everything) )?smaller$/, () => ({ type: "zoom", direction: "out" })],
@@ -522,24 +530,61 @@ const RULES: Rule[] = [
   [/^(?:(?:start|run|do|open|take)(?: the| a)? )?(?:speech|mic|microphone|voice) (?:check|test|calibration)$|^(?:check|test|calibrate) (?:my |the )?(?:speech|mic|microphone|voice|hearing)$|^(?:test|compare) (?:the )?(?:speech )?recogni[sz]ers$|^which (?:speech )?recogni[sz]er (?:is best|should i use|hears me best)$|^find the best (?:speech )?recogni[sz]er$/, () => ({ type: "speechCheck" })],
   [/^(?:(?:start|begin|run|play|take|do|give me|show me|open)(?: me)? )?(?:the |a )?(?:navi )?(?:tutorial|tour|walkthrough|walk through)(?: again)?$|^teach me(?: how to use (?:you|navi|this))?$|^how do i use (?:you|navi|this)$/, () => ({ type: "tutorial" })],
 
+  // Everyday phrasings (from 3,621 written-out requests tried on the parser, December 23)
+  [/^(?:my )?open tabs$/, () => ({ type: "listTabs" })],
+  [new RegExp(`^close (?:the )?tab (?:number )?${N}$`), (m) => {
+    const index = parseNumber(m[1]);
+    return index === null ? null : { type: "closeTab", index };
+  }],
+  [/^zoom (?:back )?(in|out)(?: (?:a (?:little|bit|little bit)|more|some more|a bit more|a little more|again))?$/, (m) => ({ type: "zoom", direction: m[1] as "in" | "out" })],
+  [/^make (?:it|this|that|(?:the |this )?(?:text|font|page|letters|words|writing|print|screen)|everything)(?: a (?:little|bit|little bit))? (bigger|larger|smaller)$/, (m) => ({ type: "zoom", direction: m[1] === "smaller" ? "out" : "in" })],
+  [/^read (?:(?:this|the) (?:page|article) (?:to me|out loud|aloud)|me (?:this|the) (?:page|article)|this out(?: loud)?)$/, () => ({ type: "readPage" })],
+  [/^open (?:(?:a|another) )?tab$/, () => ({ type: "newTab" })],
+  [/^(?:go to |switch to )?(?:the )?(second|third|fourth|fifth) tab$/, (m) => ({ type: "switchTab", index: ["first", "second", "third", "fourth", "fifth"].indexOf(m[1]) + 1 })],
+  [/^(?:go|move|switch) to (?:the )?(next|previous|other) tab$/, (m) => ({ type: m[1] === "next" ? "nextTab" : m[1] === "other" ? "switchBack" : "prevTab" })],
+  [/^take me back$|^(?:no|oops|sorry|actually) go back$/, () => ({ type: "back" })],
+  [/^(?:(?:scroll|take me|go all the way) (?:back )?to |go to the very )(?:the )?(?:very )?(top|bottom|end|beginning|start)(?: of (?:the |this )?page)?$/, (m) => ({ type: "scroll", direction: /top|beginning|start/.test(m[1]) ? "top" : "bottom", amount: "page" })],
+  [/^go all the way (up|down)$/, (m) => ({ type: "scroll", direction: m[1] === "up" ? "top" : "bottom", amount: "page" })],
+  [/^down a (?:bit|little)(?: more)?$|^(?:just )?a (?:little|tiny) bit (?:more|down|further|lower)$/, () => ({ type: "scroll", direction: "down", amount: "small" })],
+  [new RegExp(`^(?:skip|forward|fast forward|jump)(?: ahead| forward)?(?: by)? (?:${N}|a) minutes?$`), (m) => ({ type: "media", action: "forward", seconds: 60 * (m[1] ? (parseNumber(m[1]) ?? 1) : 1) })],
+  [new RegExp(`^(skip back|forward)(?: by)? ${N} seconds?$`), (m) => ({ type: "media", action: m[1] === "forward" ? "forward" : "rewind", seconds: parseNumber(m[2]) ?? 10 })],
+  [/^turn (?:the )?sound (up|down)$|^turn (up|down) the sound$/, (m) => ({ type: "media", action: (m[1] ?? m[2]) === "up" ? "volumeUp" : "volumeDown" })],
+  [/^turn (?:the )?sound (?:off|on)$|^turn (?:off|on) the sound$/, (m) => ({ type: "muteTab", muted: /off/.test(m[0]) })],
+  [/^(?:reload|refresh) (?:it|this|(?:the |this )?(?:tab|site|website))$/, () => ({ type: "reload" })],
+  [/^speed up the video$/, () => ({ type: "media", action: "faster" })],
+  [/^slow down the video$/, () => ({ type: "media", action: "slower" })],
+  [/^make the video full ?screen$|^go to full ?screen$/, () => ({ type: "media", action: "fullscreen" })],
+  [/^(?:no|yes) stop$|^stop (?:right there|it right now)$/, () => ({ type: "stop" })],
+  // ("My mic" may be the one in a video call.)
+  [/^turn off your (?:mic|microphone)$|^turn your (?:mic|microphone) off$/, () => ({ type: "turnOff" })],
+  [/^print (?:this|it)$/, () => ({ type: "print" })],
+  [/^what(?:'s| is) the (?:date|day) today$|^what day is it today$|^tell me the date$/, () => ({ type: "date" })],
+  [/^tell me the time$|^do you know what time it is$/, () => ({ type: "time" })],
+  [/^(?:reopen that tab|(?:re)?open the last closed tab|open that tab again|bring back (?:my|that) tab)$/, () => ({ type: "reopenTab" })],
+  [/^(?:thank you|thanks) (?:very much|so much|a lot)$/, () => ({ type: "ack" })],
+
   // Search
   [/^search (?:this|the) (?:site|page|website|store|shop) for (.+)$|^search for (.+?) on (?:this|the) (?:site|page|website|store|shop)$/, (m) => ({
     type: "siteSearch",
     query: (m[1] ?? m[2]).trim(),
   })],
   [new RegExp(`^search (${ENGINE_NAMES}) for (.+)$`), (m) => search(m[2], m[1])],
-  [new RegExp(`^(?:search|look up|google)(?: for)? (.+?) on (${ENGINE_NAMES})$`), (m) => search(m[1], m[2])],
-  [/^google(?: for)? (.+)$/, (m) => search(m[1], "google")],
+  [new RegExp(`^(?:search up|search|look up|google)(?: for)? (.+?) (?:on|in(?= (?:youtube|google)$)) (${ENGINE_NAMES})$`), (m) => search(m[1], m[2])],
+  [/^google (?:maps|docs|drive|calendar)$/, (m) => ({ type: "open", url: resolveSite(m[0])!, newTab: true, label: m[0] })],
+  [/^google search(?: for)? (.+)$|^(?:search|look) (?:(?:on|in) )?(?:the )?(?:web|internet|google|online)(?: for)? (.+)$/, (m) => search(m[1] ?? m[2], "google")],
+  [new RegExp(`^search (?:on|in) (${ENGINE_NAMES}) for (.+)$`), (m) => search(m[2], m[1])],
+  [/^google(?: for)? (.+)$/, (m) => (NOT_A_QUERY.test(m[1]) ? null : search(m[1], "google"))],
   // No site named: on a site Navi can search (YouTube, Amazon...), that site; otherwise Google.
   // "Search me" is "I don't know", not a search.
-  [/^(?:search|look up)(?: for| up)? (.+)$/, (m) => (m[1] === "me" || /^and /.test(m[1]) ? null : { ...search(m[1], "google"), onSite: true })],
+  [/^(?:search|look up)(?: for| up)? (.+)$/, (m) => (m[1] === "me" || /^and /.test(m[1]) || NOT_A_QUERY.test(m[1]) || /^(?:my (?:\w+ )?\w+|gmail|bing|duckduckgo|netflix|etsy|walmart|target|tiktok|instagram|facebook(?: marketplace)?|linkedin|pinterest) for /.test(m[1]) || /^search (?:on|in|within|here) /.test(m[0]) || IN_ITS_PLACE.test(m[1]) ? null : { ...search(m[1], "google"), onSite: true })],
 
   // Typing into the focused field or a numbered one
-  [new RegExp(`^type (.+?) (?:in|into|on) (?:number |box |field )?${N}(?: and (?:press enter|submit|search|send))?$`), (m) => {
+  [new RegExp(`^type (.+?) (?:into|(?:in|on)(?= (?:number|box|field) )) (?:number |box |field )?${N}(?: and (?:press enter|submit|search|send))?$`), (m) => {
     const target = parseNumber(m[2]);
     return target === null ? null : { type: "type", text: m[1], target, submit: / and (?:press enter|submit|search|send)$/.test(m[0]) };
   }],
-  [/^(?:type|dictate)(?: in)? (.+?)(?: and (?:then )?(press enter|hit enter|submit|search|send))?$/, (m) => {
+  [/^(?:type|dictate)(?: in)? (.+?)(?: (?:and|then|and then) (press enter|hit enter|press return|hit return|press the enter key|submit|search|send))?$/, (m) => {
+    if (/^type (?:in|into) (?:the |this |my )?(?:\w+ ){0,2}(?:box|field|bar|input)\b/.test(m[0])) return null;
     // "type hello in the search box" names a target by description: let the AI find it.
     if (/ (?:in|into) (?:the |this )?\w+(?: \w+)? (?:box|field|bar|input)$/.test(m[1])) return null;
     return { type: "type", text: m[1], submit: !!m[2] };
@@ -581,6 +626,7 @@ const RULES: Rule[] = [
   // Clicking by label: "click sign in". Resolved against the page before falling back to AI.
   [/^(?:click|press|tap|hit|select|choose)(?: on)?(?: the)? (.+?)(?: button| link| tab| icon)?$/, (m) =>
     // "press inter" is "press enter" misheard, not a button called "inter".
+    /^(?:press|hit) (?:shift|control|ctrl|alt|command|option|insert|function|f ?\d+|(?:the )?(?:delete|home|end|insert) key)\b/.test(m[0]) || /^(?:first|second|third|fourth|fifth|last|top|bottom)$/.test(m[1]) ? null :
     /^(?:press|hit) /.test(m[0]) && soundsClose(m[1], "enter") ? matchRules("press enter") : { type: "clickText", text: m[1] }],
 ];
 
@@ -667,17 +713,22 @@ const NAME_LIKE = /^(?:navi|navy|navie|navvy|havi|havey|nabi|novi|nobby|navi's|n
 /** Handles looser phrasings of common commands ("scroll down further", "sleep navi"). */
 function looseIntent(t: string): Intent | null {
   const words = t.split(" ");
-  if (words.length <= 5 && /\b(?:sleep|goodnight|good night|nap)\b/.test(t) && !/\bdon'?t\b|\bnot\b/.test(t)) {
+  if (/^(?:(?:you can |time to |now )?(?:go (?:back )?(?:to )?)?sleep(?: now| mode| well| tight| then)?|good ?night(?: (?:navi|everyone))?|(?:take|time for) a nap)$/.test(t)) {
     return { type: "sleep" };
   }
   // "Don't scroll past this video" is someone talking, not "scroll down".
-  if (/\bscroll|^(?:go|move|page|keep going|roll) (?:up|down)\b|^keep (?:scrolling|going)/.test(t) && words.length <= 8 && !/\b(?:don'?t|do not|never|not)\b/.test(t)) {
-    const direction: ScrollDirection = /\btop\b/.test(t)
+  if (/\bscroll|^(?:go|move|page|keep going|roll) (?:up|down)\b|^keep (?:scrolling|going)/.test(t) && words.length <= 8 && !/\b(?:don'?t|do not|never|not|didn'?t)\b/.test(t)) {
+    if (/\b(?:stop|quit) (?:\w+ )?scroll/.test(t)) return { type: "autoScroll", action: "stop" };
+    if (/^(?:how|what|what's|who|why|when|where|did|does|do you|is|are|you scrolled|that|slow|undo|the elder)\b|\b(?:and|then)\b/.test(t)) return null;
+    if (/\bup\b/.test(t) && /\bdown\b/.test(t)) return null;
+    if (!/\bscroll/.test(t) && words.some((w) => !MOVE_WORDS.has(w) && !SCROLL_WORDS.has(w))) return null;
+    const direction: ScrollDirection = /\btop\b(?! (?:bar|right|left|ten|\d+|stories|menu|section|half))/.test(t)
       ? "top"
-      : /\bbottom\b/.test(t)
+      : /\bbottom\b(?! (?:bar|right|left|menu|section|half))/.test(t)
         ? "bottom"
-        : /\bup\b/.test(t)
+        : /\bup(?:wards?)?\b/.test(t) || (/\b(?:back(?:wards?)?|higher)\b/.test(t) && !/\bdown/.test(t))
           ? "up"
+          : /\bdown/.test(t) ? "down"
           : /\bleft\b/.test(t)
             ? "left"
             : /\bright\b/.test(t)
@@ -698,6 +749,8 @@ function looseIntent(t: string): Intent | null {
   return null;
 }
 
+/** Words "go down" and "page up" can come with and still be about the page ("go down to the beach" isn't). */
+const MOVE_WORDS = new Set("up down left right to top bottom of roll one again very end pages".split(" "));
 /** Words "scroll" can come with that don't hint at a direction. */
 const SCROLL_WORDS = new Set(
   "scroll scrolling keep going go move page a little bit slightly tad touch smidge lot way much far bunch fast more further some please the just again then now it this me for".split(" "),
@@ -729,6 +782,15 @@ const GLUED = /^(scroll|zoom|go|close|new|next|page)(up|down|in|out|back|forward
 /** Agreement noises, not "huh?" (which asks Navi to repeat). */
 const AGREEING = /^(?:uh|um|mm|mhm|m)[ -]?(?:huh|hmm|hm|mm)$/;
 
+/**
+ * Everyday words that sound like a command and aren't one: "pizza" is no "pause", "later" no "louder", and
+ * "next video" isn't "next heading". (Not here: words recognizers do write for the command, like "boys".)
+ */
+const REAL_WORDS = new RegExp(
+  "^(?:later|letter|ladder|leader|lighter|lottery|bill|billy|paul|ball|bull|bell|belly|blue|blow|below|blah|pool|bowl|pull|poll|pillow|peel|pale|pile|pal|pizza|pass|bus|bossy?|base|bass|piece|peace|busy|bees|buzz|matt|mad|made|maid|met|mate|meat|meet|mud|might|mode|mood|media|motto|step|steep|setup|cause" +
+    "|(?:next|previous) (?:video|photo|bit|step|stop|app|day|door|two)|(?:show|hide) (?:files|members|folks|flights|blocks|clocks|cart|card|credit|court|guard)" +
+    "|read this (?:book|paper|bit|back|passage)|(?:reset|write) (?:the|this) page|exit tab|close (?:the |my )?tabs|zoom (?:it|at)|go (?:big|book|pick|black|bake|bike)|delete the last part|pause the ad|post the video|no t[ai][bp])$",
+);
 export function similarity(a: string, b: string): number {
   if (a === b) return 1;
   const m = a.length;
@@ -755,6 +817,7 @@ function closestPhrase(t: string, phrases: string[], threshold = 0.8): string | 
     // Close in spelling but not in sound is another command: "shine grid" is spelled like "hide grid" but
     // sounds like "show grid". Word for word, each word that differs must sound near the command's.
     const words = phrase.split(" ");
+    if (/\d/.test(t)) continue;
     if (words.length === said.length && words.some((w, i) => w !== said[i] && !soundsClose(w, said[i], 1))) continue;
     const score = similarity(t, phrase);
     if (score >= bestScore) {
@@ -808,7 +871,7 @@ function dictated(said: string, intent: Extract<Intent, { type: "type" }>): stri
   const m = SAID_TYPE.exec(said);
   if (!m) return intent.text;
   let text = m[1];
-  if (intent.submit) text = text.replace(/[\s,]+and\s+(?:then\s+)?(?:press enter|hit enter|submit|search|send)[.!]?$/i, "");
+  if (intent.submit) text = text.replace(/[\s,]+(?:and\s+then|and|then)\s+(?:press enter|hit enter|press return|hit return|press the enter key|submit|search|send)[.!]?$/i, "");
   if (intent.target !== undefined) text = text.replace(TYPE_TARGET, "");
   text = text.replace(/(?<!\.)\.$/, "").trim();
   return text || intent.text;
@@ -862,7 +925,7 @@ function salvage(target: string): Intent | null {
   }
   // Only after a few words ("new tabs"): "ups", "helps" alone are just words.
   const plural = /^(.+\S)s$/.exec(target);
-  if (plural && !/ss$/.test(target) && target.includes(" ")) return plain(plural[1]);
+  if (plural && !/ss$/.test(target) && target.includes(" ") && !target.startsWith("close")) return plain(plural[1]);
   return null;
 }
 
@@ -928,6 +991,8 @@ function parseCommandAlone(text: string): Intent | null {
   if (loose) return loose;
   const salvaged = salvage(target);
   if (salvaged) return salvaged;
+  // "Click top" names something on the page: not a near-miss of "close tab".
+  if (REAL_WORDS.test(target) || /^(?:click|press|tap|hit|select|choose) (?:on )?(?:the )?(?:first|second|third|fourth|fifth|last|top|bottom)\b/.test(target)) return null;
   const near = closestPhrase(target, CANONICAL);
   if (near) return matchRules(near);
   // "clique 5", "quick 5": a word that sounds like "click", then a number (which makes "click" likely).

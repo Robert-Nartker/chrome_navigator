@@ -5,7 +5,7 @@ import { activeSettings, aiModeOf, loadSettings, providersWithKeys, saveSettings
 import { installOnDevice, onDeviceProblem, onDeviceStatus } from "../lib/speech";
 import { Speaker } from "../lib/voice-output";
 import type { CommandMetric } from "../lib/metrics";
-import type { EarsState, LogEntry } from "../lib/messages";
+import type { EarsState, LogEntry, WorkerHello } from "../lib/messages";
 
 // ---------- Steps ----------
 // First run, one thing at a time: welcome, microphone, speech downloads, practice, AI, tips, done. Every
@@ -31,8 +31,9 @@ function show(index: number, { speak = true, focus = true } = {}) {
   history.replaceState(null, "", index ? `#${step.id}` : location.pathname);
   // A screen reader hears the new step's heading.
   if (focus) step.querySelector<HTMLElement>("h1, h2")?.focus();
-  narrator.stop();
-  if (leaving === "practice" || step.id === "practice") void onPractice(step.id === "practice");
+  hush();
+  if (step.id === "practice") void startPractice();
+  else if (leaving === "practice") practicing = false;
   if (speak && step.dataset.say) narrate(step.dataset.say);
 }
 
@@ -43,16 +44,13 @@ document.addEventListener("click", (e) => {
 });
 
 // ---------- Reading each step aloud ----------
-// For people who can't see the screen well. The computer's own voice reads it (Navi's voice may still be
-// downloading). No line says Navi's name or a command, so Navi never takes the page's voice for the user.
+// For people who can't see the screen well. Navi itself reads it once it's running, because its ears know
+// its own voice and don't take it for the user's; before that, this page does. Still, no line says Navi's
+// name or a command.
 
 const readAloud = document.getElementById("read-aloud") as HTMLButtonElement;
 const narrator = new Speaker(() => ({ rate: 1, voiceName: "", lang: "en-US", volume: 1 }));
 let reading = localStorage.getItem("navi-setup-read-aloud") !== "off";
-/** Chrome only lets a page speak after the user has clicked something on it. */
-let clicked = false;
-/** Whether Navi is awake (from its state broadcasts): if so, it's sent back to sleep before the page talks. */
-let naviAwake = false;
 
 function showReading() {
   readAloud.setAttribute("aria-pressed", String(reading));
@@ -67,27 +65,31 @@ readAloud.addEventListener("click", () => {
     // Storage off: the choice lasts until the tab closes.
   }
   showReading();
-  if (!reading) narrator.stop();
+  if (!reading) hush();
   else if (steps[current]?.dataset.say) narrate(steps[current].dataset.say!);
 });
-document.addEventListener("pointerdown", () => (clicked = true), { capture: true });
-document.addEventListener("keydown", () => (clicked = true), { capture: true });
 
+/** Which line is being read: an older one that's late to start is dropped. */
+let line = 0;
 function narrate(text: string) {
-  if (!reading || !clicked || document.hidden) return;
-  if (naviAwake) void chrome.runtime.sendMessage({ type: "navi:listen", on: true, asleep: true }).catch(() => undefined);
-  // About how long the line takes (in case the voice never reports that it finished).
-  narratingUntil = Date.now() + text.length * 80 + 1500;
-  void narrator
-    .say(text)
-    .catch(() => undefined)
-    // Navi may still be writing down the last words for a moment after.
-    .finally(() => (narratingUntil = Date.now() + 1500));
+  hush();
+  if (!reading || document.hidden) return;
+  const mine = line;
+  void chrome.runtime
+    .sendMessage({ type: "ears:say", text })
+    .then((said: unknown) => said === true, () => false)
+    .then((said) => {
+      if (!said && mine === line && !document.hidden) void narrator.say(text).catch(() => undefined);
+    });
 }
-/** Until when what Navi hears is likely the page's own voice, not the user. */
-let narratingUntil = 0;
-const narrating = () => Date.now() < narratingUntil;
-document.addEventListener("visibilitychange", () => document.hidden && narrator.stop());
+
+/** Stops reading. */
+function hush() {
+  line++;
+  narrator.stop();
+  void chrome.runtime.sendMessage({ type: "ears:stop-speaking" }).catch(() => undefined);
+}
+document.addEventListener("visibilitychange", () => document.hidden && hush());
 
 // ---------- Practice ----------
 // Three things to say, ticked off from what Navi reports: it woke, it answered "what time is it", it fell
@@ -99,14 +101,34 @@ const practiceResult = document.getElementById("practice-result")!;
 const practiceNext = document.getElementById("practice-next") as HTMLButtonElement;
 let practicing = false;
 
-async function onPractice(on: boolean) {
-  practicing = on;
-  if (!on) return;
-  // Navi listens (asleep) from the moment the mic is allowed; this makes sure, e.g. after "Skip for now".
-  const mic = await navigator.permissions.query({ name: "microphone" as PermissionName }).catch(() => null);
-  if (mic?.state === "granted") void chrome.runtime.sendMessage({ type: "navi:resume" }).catch(() => undefined);
-  else heard.textContent = "The microphone isn't allowed yet: go back a step to allow it.";
+const micGranted = async () => (await navigator.permissions.query({ name: "microphone" as PermissionName }).catch(() => null))?.state === "granted";
+
+/**
+ * Navi on, and asleep. Asked for again when speech recognition has just been downloaded: Navi started
+ * before it was there, and doesn't look again by itself (it stayed deaf on a new computer).
+ */
+async function listenAsleep(): Promise<void> {
+  if (await micGranted()) await chrome.runtime.sendMessage({ type: "navi:listen", on: true, asleep: true }).catch(() => undefined);
+}
+
+async function startPractice() {
   markNext();
+  if (!(await micGranted())) {
+    heard.textContent = "The microphone isn't allowed yet: go back to step 1 to allow it.";
+    return;
+  }
+  heard.textContent = "Nothing yet. Say “Hey Navi”.";
+  // From here on, waking is the user's doing (starting to listen wakes Navi for a moment).
+  await listenAsleep();
+  if (steps[current].id !== "practice") return;
+  practicing = true;
+  const hello = (await chrome.runtime.sendMessage({ type: "navi:hello" }).catch(() => undefined)) as WorkerHello | undefined;
+  if (hello?.ears.micError) cantListen(hello.ears.micError);
+}
+
+/** Why nothing is happening, when Navi can't listen (no speech recognition yet, a blocked mic). */
+function cantListen(why: string) {
+  heard.textContent = `Navi can't listen yet: ${why}`;
 }
 
 function tick(name: string) {
@@ -119,6 +141,7 @@ function tick(name: string) {
     practiceResult.textContent = "Perfect: that's how it works. Wake Navi, ask, and let it sleep when you're done.";
     practiceNext.textContent = "Next";
     practiceNext.classList.add("primary");
+    narrate("Perfect, that's how it works. Press Next.");
   }
 }
 
@@ -129,15 +152,13 @@ function markNext() {
 
 chrome.runtime.onMessage.addListener((msg: { type?: string; state?: EarsState; text?: string; metric?: CommandMetric; entry?: LogEntry }) => {
   if (msg.type === "ears:state" && msg.state) {
-    const woke = msg.state.awake && !naviAwake;
-    naviAwake = msg.state.awake && !msg.state.once;
-    if (woke && practicing) tick("wake");
-    if (msg.state.heardAsleep && practicing && !narrating()) heard.textContent = `“${msg.state.heardAsleep}” (asleep: start with “Hey Navi”)`;
-    // Why nothing is happening, when Navi can't listen (no speech recognition yet, a blocked mic).
-    if (msg.state.micError && practicing) heard.textContent = `Navi can't listen yet: ${msg.state.micError}`;
+    // (Push to talk is one command, not waking up.)
+    if (msg.state.awake && !msg.state.once && practicing) tick("wake");
+    if (msg.state.heardAsleep && practicing) heard.textContent = `“${msg.state.heardAsleep}” (asleep: start with “Hey Navi”)`;
+    if (msg.state.micError && practicing) cantListen(msg.state.micError);
   } else if (!practicing) {
     return;
-  } else if (msg.type === "ears:interim" && msg.text && !narrating()) {
+  } else if (msg.type === "ears:interim" && msg.text) {
     showHeard(msg.text, "");
   } else if (msg.type === "view:metric" && msg.metric) {
     showHeard(msg.metric.command, lastAnswer);
@@ -192,7 +213,7 @@ async function requestMic() {
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
     result.className = "ok";
-    result.textContent = "Microphone allowed. Say something: the bar moves when Navi hears you.";
+    result.textContent = "Microphone allowed. Say something: the bar moves when you talk.";
     grant.textContent = "Allowed";
     grant.disabled = true;
     showLevel(stream);
@@ -208,6 +229,7 @@ async function requestMic() {
         : name === "NotFoundError"
           ? "No microphone found. Plug one in and try again."
           : `Couldn't open the microphone: ${String(err)}`;
+    narrate(result.textContent);
   }
 }
 
@@ -220,22 +242,25 @@ function micAllowed() {
 }
 
 document.getElementById("tutorial")!.addEventListener("click", async () => {
-  narrator.stop();
+  hush();
   await saveStartOnLaunch();
   void chrome.runtime.sendMessage({ type: "navi:tutorial", action: "start" }).catch(() => undefined);
 });
 
 document.getElementById("finish")!.addEventListener("click", async () => {
-  narrator.stop();
+  hush();
   await saveStartOnLaunch();
   const tab = await chrome.tabs.getCurrent();
   if (tab?.id !== undefined) void chrome.tabs.remove(tab.id);
 });
 
-/** "Start Navi when Chrome opens", as chosen on the last step (on unless unticked). */
-async function saveStartOnLaunch() {
-  await saveSettings({ startOnLaunch: (document.getElementById("start-on-launch") as HTMLInputElement).checked });
-}
+/** "Start Navi when Chrome opens": on for a first setup unless unticked; later, what the user chose before. */
+const startOnLaunch = document.getElementById("start-on-launch") as HTMLInputElement;
+void chrome.storage.local.get("settings").then(({ settings }) => {
+  const chosen = (settings as { startOnLaunch?: boolean } | undefined)?.startOnLaunch;
+  if (chosen !== undefined) startOnLaunch.checked = chosen;
+});
+const saveStartOnLaunch = () => saveSettings({ startOnLaunch: startOnLaunch.checked });
 
 void navigator.permissions
   .query({ name: "microphone" as PermissionName })
@@ -252,9 +277,14 @@ void navigator.permissions
 const onDeviceButton = document.getElementById("ondevice") as HTMLButtonElement;
 const onDeviceResult = document.getElementById("ondevice-result") as HTMLElement;
 
+/** Whether speech recognition was still missing when last looked. */
+let speechMissing = false;
+
 async function showOnDevice() {
   const { lang } = await loadSettings();
   const status = await onDeviceStatus(lang);
+  if (status === "available" && speechMissing) void listenAsleep();
+  speechMissing = status !== "available";
   onDeviceResult.className = status === "available" ? "ok" : "";
   onDeviceButton.disabled = status !== "downloadable";
   onDeviceResult.textContent = {
@@ -270,21 +300,23 @@ async function showOnDevice() {
 onDeviceButton.addEventListener("click", async () => {
   const { lang } = await loadSettings();
   onDeviceButton.disabled = true;
+  onDeviceResult.className = "";
   onDeviceResult.textContent = "Downloading…";
-  try {
-    await installOnDevice(lang);
-  } catch (err) {
-    onDeviceResult.className = "err";
-    onDeviceResult.textContent = `Download failed: ${String(err)}`;
-    return;
-  }
+  const installed = await installOnDevice(lang).catch(() => false);
   await showOnDevice();
+  if (!installed && speechMissing && !onDeviceButton.disabled) {
+    onDeviceResult.className = "err";
+    onDeviceResult.textContent = "The download didn't finish. Check your internet connection, then try again.";
+    getReady.disabled = false;
+    narrate(onDeviceResult.textContent);
+  }
 });
 
 void showOnDevice();
 
-document.getElementById("get-ready")!.addEventListener("click", (e) => {
-  (e.currentTarget as HTMLButtonElement).disabled = true;
+const getReady = document.getElementById("get-ready") as HTMLButtonElement;
+getReady.addEventListener("click", () => {
+  getReady.disabled = true;
   // Both start in this click (Chrome's speech download needs one).
   if (!onDeviceButton.disabled) onDeviceButton.click();
   if (!naviVoiceButton.disabled && naviVoiceButton.textContent === "Download") naviVoiceButton.click();
@@ -296,6 +328,7 @@ const naviVoiceButton = document.getElementById("navi-voice") as HTMLButtonEleme
 const naviVoiceResult = document.getElementById("navi-voice-result") as HTMLElement;
 
 naviVoiceButton.addEventListener("click", async () => {
+  const asked = naviVoiceButton.textContent === "Play it";
   const s = await loadSettings();
   const speaker = new Speaker(() => ({
     rate: 1,
@@ -314,13 +347,17 @@ naviVoiceButton.addEventListener("click", async () => {
     naviVoiceResult.className = "err";
     naviVoiceResult.textContent = "The download didn't finish. Check your connection and try again.";
     naviVoiceButton.disabled = false;
+    getReady.disabled = false;
     return;
   }
   naviVoiceResult.className = "ok";
   naviVoiceResult.textContent = "Navi's voice is ready.";
   naviVoiceButton.textContent = "Play it";
   naviVoiceButton.disabled = false;
-  await speaker.say("Hi, I'm Navi. This is my voice, running on your computer.");
+  // Not over a later step (the download takes a minute, and people move on).
+  if (!asked && (steps[current].id !== "speech" || !reading)) return;
+  hush();
+  await speaker.say("Hi! This is my voice, running on your computer.");
 });
 
 // ---------- Connect an AI ----------
@@ -459,6 +496,8 @@ async function showFree() {
 
 useFree.addEventListener("click", async () => {
   useFree.disabled = true;
+  // The choice counts from the click: a key added during the long download turns on Pro, and stays on.
+  await saveSettings({ aiMode: "free" });
   const status = await nanoStatus();
   if (status === "downloadable" || status === "downloading") {
     freeResult.className = "hint";
@@ -469,9 +508,8 @@ useFree.addEventListener("click", async () => {
       freeResult.textContent = `The download didn't start: ${err instanceof Error ? err.message : String(err)}`;
     }
   }
-  // Free works without the model too (built-in commands only), so it's always the user's choice.
-  await saveSettings({ aiMode: "free" });
-  aiResult.textContent = "";
+  // (Free works without the model too, with built-in commands only.)
+  if (aiModeOf(await loadSettings()) === "free") aiResult.textContent = "";
   await showFree();
 });
 

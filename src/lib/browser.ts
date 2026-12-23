@@ -1,6 +1,7 @@
 // Browser-level control (tabs, navigation) plus a typed channel to the content
 // script in the tab being controlled. Runs in Navi's background service worker.
 
+import { resolveSite } from "./sites";
 import type { ContentRequest, ContentResponse, ElementInfo, MediaAction, PageSnapshot } from "./protocol";
 
 const WEB_URL = /^(https?|file|ftp):/;
@@ -472,7 +473,11 @@ export async function findTab(query: string): Promise<chrome.tabs.Tab | undefine
   const tabs = await listTabs();
   // A tab named in whole words first; letters inside a title only for a longer name (switching to the
   // wrong tab is easy to undo, but "switch to a" shouldn't pick the first tab with an "a" in it).
-  const named = tabs.find((t) => tabMatches(t, query));
+  // By its site before its title: any page can call itself "Gmail", but only Gmail is at mail.google.com.
+  const site = resolveSite(q);
+  const atSite = site ? tabs.find((t) => hostOf(t.url).replace(/^www\./, "") === hostOf(site).replace(/^www\./, "")) : undefined;
+  if (atSite) return atSite;
+  const named = tabs.find((t) => tabMatches({ url: t.url }, query)) ?? tabs.find((t) => tabMatches(t, query));
   if (named || compact.length < 4) return named;
   // (Longer names: also letters inside a title, as before.)
   return (
@@ -552,9 +557,20 @@ export async function searchWeb(query: string, inWindow?: number): Promise<Searc
     const [res] = await chrome.scripting.executeScript({ target: { tabId: tab.id! }, func: collectSearchResults });
     return (res?.result as SearchResult[] | undefined) ?? [];
   } finally {
+    // (The search page may have redirected: the address it ended on is the one Chrome remembers.)
+    closedNavis((await chrome.tabs.get(tab.id!).catch(() => undefined))?.url);
     void chrome.tabs.remove(tab.id!).catch(() => undefined);
   }
 }
+
+/** Addresses of tabs Navi opened for itself and closed (searches, helpers' windows): "reopen tab" skips them. */
+const navis: string[] = [];
+export function closedNavis(url?: string) {
+  if (!url || navis.includes(url)) return;
+  navis.push(url);
+  if (navis.length > 60) navis.shift();
+}
+export const wasNavis = (url?: string) => !!url && navis.includes(url);
 
 /** Runs in the results page: each result is a link with a heading in it. */
 function collectSearchResults(): SearchResult[] {

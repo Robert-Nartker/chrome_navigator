@@ -20,6 +20,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/styles.css">
+  <!-- Navi's page on the Chrome Web Store. Filled in, every button here becomes "Add to Chrome" and the
+       install steps become the store's (script.js); empty, the page offers the zip. -->
+  <meta name="navi-store" content="">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -62,7 +65,7 @@
       <div class="cta-row">
         <a class="btn btn-primary btn-lg" href="/navi.zip" download="navi-0.1.0.zip" data-download>
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          Download for Chrome
+          <span data-cta>Download for Chrome</span>
         </a>
         <a class="link-arrow light" href="#install">How to install <span aria-hidden="true">→</span></a>
       </div>
@@ -308,10 +311,43 @@
     <header class="sec-head">
       <p class="kicker">Install</p>
       <h2 id="install-title" class="reveal">Set up in <span class="grad">two minutes.</span></h2>
-      <p class="reveal">Navi isn't on the Chrome Web Store yet, so you add it to Chrome yourself. It's a few clicks, once. After setup, nothing needs a click again.</p>
+      <p class="reveal when-store" hidden>Add Navi from the Chrome Web Store. It opens a short guided setup and walks you through the rest.</p>
+      <p class="reveal when-zip">Navi isn't on the Chrome Web Store yet, so you add it to Chrome yourself. It's a few clicks, once. After setup, nothing needs a click again.</p>
     </header>
 
-    <ol class="steps-list">
+    <ol class="steps-list when-store" hidden>
+      <li class="step reveal">
+        <div class="step-text">
+          <span class="num">1</span>
+          <h3>Add Navi to Chrome</h3>
+          <p>Click the button, then <strong>Add to Chrome</strong> on the store's page.</p>
+          <a class="btn btn-primary" href="/navi.zip" data-download><span data-cta>Add to Chrome</span></a>
+        </div>
+        <div class="step-mock" aria-hidden="true">
+          <div class="extcard"><img src="/media/navi-128.png" alt="" width="36" height="36"><div><b>Navi: voice browser agent</b><span>Chrome Web Store</span></div><span class="toggle on"><i></i></span></div>
+        </div>
+      </li>
+      <li class="step reveal">
+        <div class="step-text">
+          <span class="num">2</span>
+          <h3>Follow the setup that opens</h3>
+          <p>Allow the microphone, download the speech recognition that runs on your computer, and try three things out loud. Each one gets a tick when Navi hears it.</p>
+        </div>
+        <div class="step-mock" aria-hidden="true">
+          <div class="perm"><div class="permq"><span class="micico"></span>Navi wants to use your microphone</div><div class="permbtns"><span>Block</span><span class="primary">Allow</span></div></div>
+        </div>
+      </li>
+      <li class="step reveal">
+        <div class="step-text">
+          <span class="num">3</span>
+          <h3>Start talking</h3>
+          <p>Say <em>“Hey Navi, what can I say?”</em> Or press <kbd>Ctrl</kbd> + <kbd>Space</kbd> and say a single command.</p>
+        </div>
+        <div class="step-mock" aria-hidden="true"><div class="said static"><span>YOU</span>“Hey Navi, what can I say?”</div></div>
+      </li>
+    </ol>
+
+    <ol class="steps-list when-zip">
       <li class="step reveal">
         <div class="step-text">
           <span class="num">1</span>
@@ -406,7 +442,8 @@
     <div class="install-extra">
       <details class="reveal">
         <summary>Updating to a new version</summary>
-        <p>Download the new zip, unzip it, and replace your old <code>navi</code> folder with the new one. Then click the ↻ reload arrow on Navi's card in <code>chrome://extensions</code>. Your settings, API key and your own commands are kept.</p>
+        <p class="when-store" hidden>Chrome updates Navi by itself. Your settings, API key and your own commands are kept.</p>
+        <p class="when-zip">Download the new zip, unzip it, and replace your old <code>navi</code> folder with the new one. Then click the ↻ reload arrow on Navi's card in <code>chrome://extensions</code>. Your settings, API key and your own commands are kept.</p>
       </details>
       <details class="reveal">
         <summary>Building from source instead</summary>
@@ -487,7 +524,7 @@ npm run build      # the extension is in dist/</code></pre>
       <details><summary>Do AirPods or a headset work?</summary><p>Yes, though Bluetooth headsets switch to a lower-quality call mode while a mic is open, which makes music sound thinner and recognition a little harder. Navi points it out when it notices one. Your computer's own mic or a wired one gives the best results.</p></details>
       <details><summary>Will it act on things I say to other people?</summary><p>Navi falls asleep after two quiet minutes, or when you say “go to sleep”, and ignores everything until “wake up”. While awake, a quick check tells requests apart from background talk and the TV.</p></details>
       <details><summary>How much memory does it use?</summary><p>Models load only when they're needed, unload when idle, and are all freed when Navi is turned off. With Parakeet and Navi's voice loaded, expect roughly 1 to 3 GB.</p></details>
-      <details><summary>Why isn't it on the Chrome Web Store?</summary><p>Navi is early and changes quickly. It'll go on the store once it settles. Until then, loading it from a folder takes about two minutes (see Install above).</p></details>
+      <details class="when-zip"><summary>Why isn't it on the Chrome Web Store?</summary><p>Navi is early and changes quickly. It'll go on the store once it settles. Until then, loading it from a folder takes about two minutes (see Install above).</p></details>
       <details><summary>Is it open source?</summary><p>Yes, under the MIT license. The code, the test suite, the speech benchmark and the research behind each choice are on <a href="https://github.com/Robert-Nartker/chrome_navigator">GitHub</a>.</p></details>
     </div>
   </div>
@@ -501,9 +538,10 @@ npm run build      # the extension is in dist/</code></pre>
       <div class="orb-core"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg></div>
     </div>
     <h2 id="final-title">Put the mouse <span class="grad">down.</span></h2>
-    <p>Download Navi, load it into Chrome, and say “what can I say?”</p>
+    <p class="when-zip">Download Navi, load it into Chrome, and say “what can I say?”</p>
+    <p class="when-store" hidden>Add Navi to Chrome, and say “Hey Navi, what can I say?”</p>
     <div class="cta-row center">
-      <a class="btn btn-primary btn-lg" href="/navi.zip" download="navi-0.1.0.zip" data-download>Download for Chrome</a>
+      <a class="btn btn-primary btn-lg" href="/navi.zip" download="navi-0.1.0.zip" data-download><span data-cta>Download for Chrome</span></a>
       <a class="link-arrow light" href="https://github.com/Robert-Nartker/chrome_navigator">View the code on GitHub <span aria-hidden="true">→</span></a>
     </div>
   </div>
