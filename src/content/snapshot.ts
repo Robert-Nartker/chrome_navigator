@@ -322,7 +322,8 @@ export function takeSnapshot(): PageSnapshot {
 }
 
 function textKey(): string {
-  const text = (document.body?.textContent ?? "").slice(0, 400_000);
+  // Not the numbers: a clock, a view count or a countdown changes by itself.
+  const text = (document.body?.textContent ?? "").slice(0, 400_000).replace(/\d+/g, "#");
   let hash = 0;
   for (let i = 0; i < text.length; i++) hash = (hash * 31 + text.charCodeAt(i)) | 0;
   return `${text.length}:${hash}`;

@@ -143,8 +143,19 @@ const tidy = (n: number) => String(Math.round(n * 100) / 100);
 export function sheetTotals(rows: string[][]): string[] {
   if (rows.length < 3) return [];
   const [header, ...body] = rows;
-  // A row that says it's the total isn't one more item.
-  const items = body.filter((r) => !/^(?:grand |sub-?)?totals?\b|\btotals?:?$/i.test(r.find((c) => c.trim())?.trim() ?? ""));
+  // A row that says it's the total isn't one more item. (Lunch at "Total Wine" is: a total adds up to the rows above.)
+  const items: string[][] = [];
+  for (const row of body) {
+    const labelled = row.some((c) => /^(?:grand |sub-?)?totals?\b|\btotals?:?$/i.test(c.trim()));
+    const adds = row.map((c, i) => {
+      const n = toNumber(c);
+      return n === null ? null : Math.abs(n - items.reduce((sum, r) => sum + (toNumber(r[i] ?? "") ?? 0), 0)) < 0.01;
+    }).filter((a) => a !== null);
+    if (labelled && (!adds.length || adds.some(Boolean))) continue;
+    // Called a total, and it isn't one that can be checked: no figures rather than wrong ones.
+    if (labelled && !/^total \w/i.test(row.find((c) => /\btotal/i.test(c))?.trim() ?? "")) return [];
+    items.push(row);
+  }
   const width = Math.max(...rows.map((r) => r.length));
   const numeric: number[] = [];
   const groups: number[] = [];
@@ -282,7 +293,7 @@ export async function inOrdinaryField(tab: chrome.tabs.Tab): Promise<boolean> {
  * Types into the open Doc or deck at the cursor. The first time, it's checked against the file, and the
  * other way is tried if the text didn't arrive; after that, the way that worked is simply used.
  */
-export async function typeInDocument(tab: chrome.tabs.Tab, file: GoogleFile, text: string, at: "cursor" | "start" | "end" = "cursor"): Promise<string> {
+export async function typeInDocument(tab: chrome.tabs.Tab, file: GoogleFile, text: string, at: "cursor" | "start" | "end" = "cursor", signal?: AbortSignal): Promise<string> {
   if (at !== "cursor") await ask(tab, { do: "key", key: at === "start" ? "Home" : "End", ctrl: true });
   const known = checked.has(file.base) ? works.get(file.kind) : undefined;
   if (known) {
@@ -299,15 +310,24 @@ export async function typeInDocument(tab: chrome.tabs.Tab, file: GoogleFile, tex
     // Can't be read back (downloads off): say what was done, not that it worked.
     if (before === null) return "sent the text, but Google doesn't let me read this file to check that it arrived";
     let looked = 0;
-    for (const until = Date.now() + SAVED_MS; Date.now() < until; ) {
-      await sleep(CHECK_EVERY_MS);
-      const now = await exported(file).then(
+    const seen = () =>
+      exported(file).then(
         (t) => count(t, sample),
         () => null,
       );
+    for (const until = Date.now() + SAVED_MS; Date.now() < until; ) {
+      await sleep(CHECK_EVERY_MS);
+      // Cut off by the next command: never types again after what that one typed.
+      if (signal?.aborted) return "typed";
+      let now = await seen();
       if (now === null) continue;
       looked++;
       if (now > before) {
+        // After a second try, the first may still turn up.
+        if (tried) {
+          await sleep(3000);
+          now = (await seen()) ?? now;
+        }
         works.set(file.kind, how);
         checked.add(file.base);
         return now > before + 1 && tried ? "typed, but it may be in there twice (the first try was slow to show up): have the user check" : "typed, and checked that it's in the file";
@@ -326,7 +346,11 @@ const squeeze = (formula: string) => formula.replace(/\s+/g, "").toLowerCase();
 export function shows(shown: string, wanted: string, before: string): boolean {
   if (plain(shown).trim() === plain(wanted).trim()) return true;
   const [a, b] = [toNumber(shown), toNumber(wanted)];
-  if (a !== null && b !== null) return Math.abs(a - b) < 0.005 || Math.abs(a - b * 100) < 0.005;
+  if (a !== null && b !== null) {
+    // At the precision the cell shows ("1,201" for 1200.50).
+    const half = 0.5 / 10 ** (/\.(\d+)/.exec(shown)?.[1].length ?? 0) + 1e-9;
+    return Math.abs(a - b) <= half || (/%/.test(shown) && Math.abs(a - b * 100) <= half);
+  }
   // A formula's result, or a date or time written another way, only has to be something new. Words have to match.
   const rewritten = wanted.startsWith("=") || (/\d/.test(wanted) && /^[\d\s/.:,-]+(?:[ap]m)?$|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/i.test(wanted));
   return rewritten && shown.trim() !== "" && shown !== before;
@@ -365,9 +389,11 @@ export async function writeCells(tab: chrome.tabs.Tab, file: GoogleFile, start: 
       if (!now) continue;
       const missing = cells.filter((c) => c.value && !shows(now(c), c.value, before(c)));
       // A formula with the same result as before ("300" made a real sum) looks unchanged: its cell says which it is.
-      if (missing.length === 1 && missing[0].value.startsWith("=") && now(missing[0]).trim()) {
-        await ask(tab, { do: "goto", cell: missing[0].name });
-        if (squeeze((await ask(tab, { do: "where" })).text ?? "") === squeeze(missing[0].value)) missing.pop();
+      if (missing.length && missing.length <= 12 && missing.every((c) => c.value.startsWith("=") && now(c).trim())) {
+        for (const c of [...missing]) {
+          await ask(tab, { do: "goto", cell: c.name });
+          if (squeeze((await ask(tab, { do: "where" })).text ?? "") === squeeze(c.value)) missing.splice(missing.indexOf(c), 1);
+        }
       }
       if (missing.length) continue;
       works.set(file.kind, how);
@@ -403,6 +429,8 @@ const cellFrom = (m: RegExpExecArray, at: number) => {
 
 const GO = new RegExp(`^(?:please )?(?:(?:go|jump|move) to|select|click(?: on)?)(?: the)?(?: cell)? ${REF}$|^cell ${REF}$`, "i");
 const PUT = new RegExp(`^(?:please )?(?:put|enter|write) (.+?) (?:in|into|to|at|on)(?: the)?(?: cell)? ${REF}$`, "i");
+/** "Type" is also dictation ("type meet me at a ten"), so the cell has to be unmistakable: "cell B2", "B2". */
+const TYPE = new RegExp(`^(?:please )?type (.+?) (?:in|into)(?: the)? (?:cell ${REF}|([a-z]{1,2}\\d{1,4}))$`, "i");
 const SET = new RegExp(`^(?:please )?(?:set|change|make)(?: the)?(?: cell)? ${REF} (?:to|equal to|as) (.+)$`, "i");
 const READ = new RegExp(`^(?:what'?s|what is|what does|read|read me|check|tell me what'?s)(?: in| inside)?(?: the)?(?: cell)? ${REF}(?: say)?$`, "i");
 
@@ -410,7 +438,7 @@ const READ = new RegExp(`^(?:what'?s|what is|what does|read|read me|check|tell m
  * What's said about a cell rather than put in it: "it", "the total", "today's date", "bold", "a percentage",
  * "5 in b3 and 6". The AI works out what goes there; the words themselves mustn't.
  */
-const NOT_A_VALUE = /^(?:it|this|that|them|these|those|nothing|something|the|a|an|my|your|his|her|their|our|today'?s?|tomorrow'?s?|yesterday'?s?|bold|italics?|red|green|blue|yellow|orange|purple|black|white|gr[ae]y|center(?:ed)?|bigger|smaller|currency|dollars|percent(?:age)?|date|same|whatever)\b|^(?!=).*\b[a-z]{1,2} ?\d{1,4}\b.*\band\b|\b(?:sum|average|total|count) of\b/i;
+const NOT_A_VALUE = /^(?:it|this|that|them|these|those|nothing|something|the|a|an|my|your|his|her|their|our|today'?s?|tomorrow'?s?|yesterday'?s?|bold|italics?|red|green|blue|yellow|orange|purple|black|white|gr[ae]y|center(?:ed)?|bigger|smaller|currency|dollars|percent(?:age)?|date|same|whatever|blank|empty|uppercase|lowercase|underlined?|all|both|each)\b|^(?!=).*\b[a-z]{1,2}\d{1,4}\b|^(?!=).*\b[a-z] \d{1,4}\b.*\band\b|\b(?:sum|average|total|count|percent) of\b/i;
 
 /** A command about cells, for when a sheet is open ("put 1200 in B2", "what's in B5", "next cell"). */
 export function cellCommand(said: string): CellCommand | null {
@@ -418,6 +446,10 @@ export function cellCommand(said: string): CellCommand | null {
   let m = GO.exec(t);
   if (m) return { do: "go", cell: cellFrom(m, m[1] || m[3] ? 1 : 5) };
   if ((m = SET.exec(t))) return NOT_A_VALUE.test(m[5]) ? null : { do: "put", cell: cellFrom(m, 1), value: m[5], replace: true };
+  if ((m = TYPE.exec(t))) {
+    const cell = m[6] ? m[6].toUpperCase() : cellFrom(m, 2);
+    return NOT_A_VALUE.test(m[1]) ? null : { do: "put", cell, value: m[1] };
+  }
   if ((m = PUT.exec(t))) return NOT_A_VALUE.test(m[1]) ? null : { do: "put", cell: cellFrom(m, 2), value: m[1] };
   if ((m = READ.exec(t))) return { do: "read", cell: cellFrom(m, 1) };
   if (/^(?:what'?s|what is|read|read me)(?: in)? (?:this|the current|the selected) cell$|^(?:which|what) cell (?:am i (?:on|in)|is (?:this|selected))$/i.test(t)) return { do: "read", cell: null };

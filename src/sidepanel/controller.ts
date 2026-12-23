@@ -542,7 +542,8 @@ export class Controller {
           const did = metric.intent ?? this.ranIntent ?? "";
           if (ai) this.changes = [];
           else if (did && !onlyTells(did)) {
-            const back = this.pageUndo ?? (await before?.then((b) => b && wayBack(b, did)).catch(() => null)) ?? null;
+            // (A personal command does several things: one step's way back isn't the whole command's.)
+            const back = (did === "custom" ? null : this.pageUndo) ?? (await before?.then((b) => b && wayBack(b, did)).catch(() => null)) ?? null;
             this.changes = [...this.changes, { run: this.runs, at: Date.now(), did, undo: back }].slice(-5);
           }
           if (ai || (did && !onlyTells(did))) this.aiWasLast = ai;
@@ -658,8 +659,13 @@ export class Controller {
   private async undoLast(run?: number): Promise<string | null> {
     const change = this.changes.at(-1);
     if (!change || Date.now() - change.at > UNDO_MS || (run !== undefined && change.run !== run)) return null;
+    // No way back: it stays, so saying "undo" again doesn't take back an older command instead.
+    if (!change.undo) return null;
     this.changes.pop();
-    return change.undo ? change.undo() : null;
+    const text = await change.undo();
+    // It wasn't as Navi left it any more, so neither is what came before.
+    if (text === null) this.changes = [];
+    return text;
   }
 
   /** The command "again" (or "a little more") repeats, if there's one from the last couple of minutes. */
@@ -1674,7 +1680,16 @@ export class Controller {
             const cell = (await pageRequest(tab, { kind: "google", op: { do: "where" } })).cell;
             if (!cell) throw new Error("No cell is selected. Say, for example, go to cell B2.");
             await writeCells(tab, file, cell, [[intent.text]], true);
-          } else await typeInDocument(tab, file, intent.text);
+          } else {
+            const result = await typeInDocument(tab, file, intent.text, "cursor", this.current?.signal);
+            // Not seen to arrive, or maybe twice: said, instead of "Typed".
+            if (!/^typed(?:$|, and checked)/.test(result)) {
+              const text = result.charAt(0).toUpperCase() + result.slice(1);
+              this.navi(text);
+              await this.say(text);
+              return;
+            }
+          }
           if (intent.submit) await pageRequest(tab, { kind: "pressKey", key: file.kind === "spreadsheets" ? "ArrowDown" : "Enter" });
           if (!intent.submit) this.pageUndo = () => undoInFile(tab);
           await this.confirm(`Typed ${intent.text}`);

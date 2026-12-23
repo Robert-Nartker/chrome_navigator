@@ -712,7 +712,12 @@ test("“open” opens a new tab; “go back” is the browser's back button and
   expect(webTabs().length).toBe(1);
 });
 
-test("“search for …” on a site Navi doesn't know uses the site's own search box, not Google", async ({ panel, site }) => {
+/** Google's results without the internet: a page that didn't load is said to have failed, not "Searching…". */
+const fakeGoogle = (context: BrowserContext) =>
+  context.route("https://www.google.com/**", (route) => route.fulfill({ contentType: "text/html", body: "<title>octopus - Google Search</title><h1>Results</h1>" }));
+
+test("“search for …” on a site Navi doesn't know uses the site's own search box, not Google", async ({ panel, site, context }) => {
+  await fakeGoogle(context);
   await run(panel, "search for octopus");
   await expect(site).toHaveURL(/localhost.*search\.html\?q=octopus/);
   await expect(panel.locator("#log li.navi .text").last()).toHaveText("Searching this site for octopus");
@@ -1720,6 +1725,9 @@ test("“undo that” puts back whatever Navi just did: tabs, pages, scrolling, 
   await run(panel, "undo that");
   await expect(said).toHaveText("I can't undo that one.");
   expect(await count()).toBe(withNew);
+  await run(panel, "undo that");
+  await expect(said).toHaveText("I can't undo that one.");
+  expect(await count()).toBe(withNew);
 
   // A tab it opened, where the user has been writing since, stays.
   const opening = openedPage(context, (url) => url.includes("note.html"));
@@ -1734,6 +1742,55 @@ test("“undo that” puts back whatever Navi just did: tabs, pages, scrolling, 
   expect(await count()).toBe(open);
   await opened.close();
   await page.bringToFront();
+});
+
+test("a page that didn't load is never announced as opened", async ({ panel, baseUrl }) => {
+  // Nothing listens on this port.
+  const dead = "localhost:1";
+  await run(panel, `open ${dead}/news`);
+  await expect(panel.locator("#log li.error").last()).toContainText("didn't load");
+  await expect(panel.locator("#log li.navi").filter({ hasText: "Opened" })).toHaveCount(0);
+  await run(panel, `open ${new URL(baseUrl).host}/about.html`);
+  await expect(panel.locator("#log li.navi .text").last()).toContainText("Opened");
+});
+
+test("an AI that says it can't without trying is told to try, once", async ({ panel, site, context }) => {
+  let calls = 0;
+  const id = (await snapshotFromPanel(panel)).elements.find((e) => e.name === "Open card")!.id;
+  const said = (text: string) => [{ type: "message", role: "assistant", content: [{ type: "output_text", text }] }];
+  await context.route("https://api.openai.com/v1/responses", (route) => {
+    calls++;
+    const asked = JSON.stringify(route.request().postDataJSON());
+    if (calls === 1) return route.fulfill(openaiReply(said("Sorry, I can’t click that with the browser controls available.")));
+    if (calls === 2 && asked.includes("You haven't tried yet"))
+      return route.fulfill(openaiReply([{ type: "function_call", id: "f1", call_id: "c1", name: "click", arguments: JSON.stringify({ element_id: id, final_reply: "[done] Opened it." }) }]));
+    return route.fulfill(openaiReply(said("Sorry, I can’t open that page.")));
+  });
+  await panel.evaluate(() => chrome.storage.local.set({ settings: { openaiKey: "sk-openai-test", model: "gpt-6-luna", effort: "none", routerModel: "off" } }));
+  await panel.waitForFunction(() => document.getElementById("key-banner")?.hidden === true);
+  await run(panel, "hit the card thing for me");
+  await expect(panel.locator("#log li.navi .text").last()).toHaveText("Opened it.");
+  await expect(site.locator("#result")).toHaveText("card opened");
+  // Really can't: said after one more try, not asked forever.
+  await run(panel, "hit the other thing for me");
+  await expect(panel.locator("#log li.navi .text").last()).toContainText("can’t open that page");
+  expect(calls).toBe(4);
+});
+
+test("a page that gets Navi's script twice still does everything once", async ({ panel, site }) => {
+  // A tab open since before Navi was installed gets the script on the first command, and two requests can ask at once.
+  await panel.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({ url: "http://*/*" });
+    const inject = () => chrome.scripting.executeScript({ target: { tabId: tab.id! }, files: ["content.js"] });
+    await Promise.all([inject(), inject()]);
+  });
+  await run(panel, "click subscribe");
+  await expect(site.locator("#subs")).toHaveText("1");
+  await site.focus("#q");
+  await run(panel, "type hello");
+  await site.waitForTimeout(200);
+  await expect(site.locator("#q")).toHaveValue("hello");
+  await expect(site.locator("#subs")).toHaveText("1");
 });
 
 test("final_reply: the AI ends the task along with its last action, but only if the action really worked", async ({ panel, site, context }) => {
@@ -1752,10 +1809,10 @@ test("final_reply: the AI ends the task along with its last action, but only if 
   const said = (text: string) => ({ type: "message", role: "assistant", content: [{ type: "output_text", text }] });
 
   // Worked: one call to the AI, not two.
-  script = [[call("a1", "click", { element_id: await id("Subscribe"), final_reply: "[done] Subscribed." })]];
-  await run(panel, "hit the subscribe thing for me");
-  await expect(last).toHaveText("Subscribed.");
-  await expect(site.locator("#subs")).toHaveText("1");
+  script = [[call("a1", "click", { element_id: await id("Open card"), final_reply: "[done] Opened the card." })]];
+  await run(panel, "hit the card thing for me");
+  await expect(last).toHaveText("Opened the card.");
+  await expect(site.locator("#result")).toHaveText("card opened");
   expect(inputs).toHaveLength(1);
 
   // A click on nothing: the AI doesn't get to say it worked, and sees what happened.
@@ -1944,6 +2001,7 @@ test.describe("tutorial", () => {
   }
 
   test("a spoken tour: each step moves on when the user has done it by voice, start to finish", async ({ panel, context, site }) => {
+    await fakeGoogle(context);
     await run(panel, "start the tutorial");
     await expect(card(panel)).toBeVisible();
     await expectStep(panel, 1, 8, "Welcome");

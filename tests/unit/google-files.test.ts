@@ -27,6 +27,10 @@ describe("Google files", () => {
   it("gives no total rather than a wrong one, and knows when a cell shows what was written", () => {
     expect(sheetTotals(parseCsv("Item,Cost\nRent,1000\nFood,500\nTotal expenses,1500"))[0]).toContain("2 numbers, sum 1500");
     expect(sheetTotals(parseCsv("Item,Preis\nMiete,1.000\nEssen,500\nBus,20"))).toEqual([]);
+    expect(sheetTotals(parseCsv("Date,What,Cost\n1/1/26,Rent,1000\n1/2/26,Food,500\n1/31/26,Total,1500"))[0]).toContain("2 numbers, sum 1500");
+    expect(sheetTotals(parseCsv("Shop,Cost\nAldi,20\nTotal Wine,30\nLidl,10"))[0]).toContain("3 numbers, sum 60");
+    expect(shows("1,201", "1200.50", "")).toBe(true);
+    expect(shows("1,205", "1200.50", "")).toBe(false);
     expect(shows("$1,200", "1200", "")).toBe(true);
     expect(shows("1/5/2026", "2026-01-05", "")).toBe(true);
     expect(shows("300", "=SUM(A1:A2)", "")).toBe(true);
@@ -56,6 +60,13 @@ describe("Google files", () => {
       ["set B2 to the sum of A1 to A5", null],
       ["put 5 in b3 and 6 in b4", null],
       ["type meet me at a ten", null],
+      ["set B4 to B2 minus B3", null],
+      ["set B2 to blank", null],
+      ["put 10 percent of B2 in C2", null],
+      ["put all of them in B2", null],
+      ["type 500 in B2", { do: "put", cell: "B2", value: "500" }],
+      ["type 500 in cell be two", { do: "put", cell: "B2", value: "500" }],
+      ["type I'll see you in a few", null],
       ["set B2 to =sum(a1:a5)", { do: "put", cell: "B2", value: "=sum(a1:a5)", replace: true }],
       ["put Salt and pepper in A3", { do: "put", cell: "A3", value: "Salt and pepper" }],
     ];

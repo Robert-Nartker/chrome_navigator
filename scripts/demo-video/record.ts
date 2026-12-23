@@ -7,6 +7,8 @@
 //
 // Run (after `npm run build` and narrate.py lines), on a virtual display:
 //   DEMO_OUT=/path xvfb-run -a -s "-screen 0 1920x1080x24" npx tsx scripts/demo-video/record.ts
+import openUp from "../../tests/e2e/global-setup";
+import { DIST } from "../../tests/e2e/helpers";
 import { chromium, type BrowserContext, type Page } from "@playwright/test";
 import { spawn, spawnSync } from "node:child_process";
 import { createServer } from "node:http";
@@ -18,7 +20,8 @@ import { installFakeRecognizer } from "../../tests/e2e/fake-speech";
 import { CHROMIUM } from "../../tests/e2e/helpers";
 
 const OUT = process.env.DEMO_OUT ?? path.resolve("demo-out");
-const DIST = path.resolve("dist");
+// (The tests' copy of the build, in which the recorder can read which number a flag shows.)
+openUp();
 const W = 1920;
 const H = 1080;
 
@@ -305,7 +308,7 @@ async function main() {
         // The number Navi's flag shows on that link, as the user would read it off the screen.
         const n = await site.evaluate((name) => {
           const link = [...document.querySelectorAll("a")].find((a) => a.textContent?.trim().toLowerCase() === name && a.getBoundingClientRect().top > 0 && a.getBoundingClientRect().bottom < innerHeight);
-          const host = document.querySelector("navi-overlay");
+          const host = document.querySelector("[data-navi=overlay]");
           if (!link || !host?.shadowRoot) return null;
           const r = link.getBoundingClientRect();
           const badges = [...host.shadowRoot.querySelectorAll<HTMLElement>(".badge")];

@@ -11,7 +11,18 @@ Everything to paste into the [Chrome Web Store developer dashboard](https://chro
 ## Package
 
 - **Upload:** the zip from `scripts/store-zip.sh`.
-- **Version:** from `manifest.json` (0.1.0). Each later upload needs a higher version.
+- **Version:** from `manifest.json`. Each upload needs a higher version than the last (published: 0.1.0; next: 0.2.0).
+
+## Updating to 0.2.0
+
+Permissions are the same as 0.1.0's, so nobody is asked to accept new ones. In order:
+
+1. Try the build in real Chrome, on a fresh profile too (`docs/test-checklist.md`).
+2. Fast-forward `main`, then `scripts/store-zip.sh main`.
+3. Deploy the site first: its privacy policy covers reading an open Google Doc or Sheet, which is new in 0.2.0.
+4. Dashboard → Navi → Package → Upload new package → Submit for review.
+
+The description below doesn't mention Google Docs and Sheets. Add them only once they've been tried on the real editors.
 
 ## Store listing tab
 

@@ -102,8 +102,11 @@ async function handle(req: ContentRequest): Promise<ContentResponse> {
   }
 }
 
-// A newer copy of this script (extension update or dev reload) replaces this one:
-// tell any older copy in this page to stop, then take over.
+// A newer copy of this script replaces this one: with two, every click and every typed word would happen
+// twice. A copy from the same extension is stopped through this isolated world (which the page can't see);
+// one left over from before an update or dev reload, by the event below.
+const world = globalThis as { __naviStop?: () => void };
+world.__naviStop?.();
 window.dispatchEvent(new CustomEvent("navi:teardown"));
 
 const onMessage = (
@@ -132,23 +135,24 @@ const observer = new MutationObserver(() => {
 });
 observer.observe(document.documentElement, { childList: true, subtree: true });
 
-window.addEventListener(
-  "navi:teardown",
-  () => {
-    // A page can send this too: while this copy still works, only a dev reload means it.
-    if (!__DEV__ && chrome.runtime?.id) return;
-    observer.disconnect();
-    window.clearTimeout(mutationTimer);
-    destroyOverlay();
-    destroyPill();
-    hideGrid();
-    autoScroll("stop");
-    resetStructure();
-    try {
-      chrome.runtime.onMessage.removeListener(onMessage);
-    } catch {
-      // This copy's extension context is already gone.
-    }
-  },
-  { once: true },
-);
+const stop = () => {
+  observer.disconnect();
+  window.clearTimeout(mutationTimer);
+  destroyOverlay();
+  destroyPill();
+  hideGrid();
+  autoScroll("stop");
+  resetStructure();
+  window.removeEventListener("navi:teardown", onTeardown);
+  try {
+    chrome.runtime.onMessage.removeListener(onMessage);
+  } catch {
+    // This copy's extension context is already gone.
+  }
+};
+const onTeardown = () => {
+  // The page can send this too: while this copy still works, only a dev reload means it.
+  if (__DEV__ || !chrome.runtime?.id) stop();
+};
+window.addEventListener("navi:teardown", onTeardown);
+world.__naviStop = stop;

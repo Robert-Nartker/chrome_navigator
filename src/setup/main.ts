@@ -75,19 +75,25 @@ function narrate(text: string) {
   hush();
   if (!reading || document.hidden) return;
   const mine = line;
+  naviReading = true;
   void chrome.runtime
     .sendMessage({ type: "ears:say", text })
     .then((said: unknown) => said === true, () => false)
     .then((said) => {
+      if (mine === line) naviReading = false;
       if (!said && mine === line && !document.hidden) void narrator.say(text).catch(() => undefined);
     });
 }
+
+/** Navi is reading this page's line now (and not, say, giving its spoken tour, which mustn't be cut off). */
+let naviReading = false;
 
 /** Stops reading. */
 function hush() {
   line++;
   narrator.stop();
-  void chrome.runtime.sendMessage({ type: "ears:stop-speaking" }).catch(() => undefined);
+  if (naviReading) void chrome.runtime.sendMessage({ type: "ears:stop-speaking" }).catch(() => undefined);
+  naviReading = false;
 }
 document.addEventListener("visibilitychange", () => document.hidden && hush());
 

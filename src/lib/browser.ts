@@ -78,8 +78,12 @@ function isExtensionPage(url?: string) {
   return !!url && url.startsWith(`chrome-extension://${chrome.runtime.id}/`);
 }
 
+/** Tabs getting the page script right now: two requests at once must not put in two copies. */
+const injecting = new Map<number, Promise<unknown>>();
 async function inject(tabId: number) {
-  await chrome.scripting.executeScript({ target: { tabId }, files: ["content.js"] });
+  const running = injecting.get(tabId) ?? chrome.scripting.executeScript({ target: { tabId }, files: ["content.js"] }).finally(() => injecting.delete(tabId));
+  injecting.set(tabId, running);
+  await running;
 }
 
 /** Longest Navi waits for a page to answer: a frozen or busy page mustn't leave Navi stuck. */
@@ -180,10 +184,24 @@ export async function navigate(url: string, newTab: boolean, inWindow?: number):
       active: true,
       ...(usable ? { index: current.index + 1, openerTabId: current.id, windowId: current.windowId } : { windowId: inWindow ?? (await windowId()) }),
     });
-    return waitForLoad(tab.id!);
+    return loaded(await waitForLoad(tab.id!), url);
   }
   await chrome.tabs.update(current.id!, { url, active: true });
-  return waitForLoad(current.id!);
+  return loaded(await waitForLoad(current.id!), url);
+}
+
+/**
+ * The tab, if the page came up. Chrome's own error page ("This site can't be reached") has the address and
+ * a title like any other, so "Opened cnn.com" would be said over it, and someone who can't see it believes it.
+ */
+async function loaded(tab: chrome.tabs.Tab, url: string): Promise<chrome.tabs.Tab> {
+  if (tab.id === undefined || tab.status !== "complete" || !isWebUrl(tab.url)) return tab;
+  const problem = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: () => true }).then(
+    () => "",
+    (err: unknown) => (err instanceof Error ? err.message : String(err)),
+  );
+  if (/error page/i.test(problem)) throw new Error(`${hostOf(url) || "That page"} didn't load. The address may be wrong, or the internet connection may be down.`);
+  return tab;
 }
 
 /**

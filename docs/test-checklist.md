@@ -4,6 +4,29 @@ What the automated tests can't show: Chrome's real recognizer, your mic and voic
 
 **Before you start:** `npm run dev` running (it picks up the latest version by itself). When Navi gets something wrong, say **"that's not what I said"** right away: it marks the mistake in the log. **"What did you hear?"** tells you exactly what Chrome wrote down.
 
+## Version 0.2.0, before it goes to the Web Store (about 15 minutes)
+
+**First run, on a new Chrome profile** (⋮ → profile picture → Add profile; load the extension there):
+
+- [ ] The setup opens by itself. Go through every step: allow the mic *before* the downloads finish, then do the practice round. "Hey Navi" should work as soon as the download is done, without turning anything off and on.
+- [ ] Leave "Read aloud" on (top right). Navi shouldn't react to what the page says.
+
+**Answers and undo:**
+
+- [ ] Ask for something Navi has to ask about ("reply to … saying …"). Answer "perfect" or "sounds good": it goes ahead. Another time say "cancel": nothing is sent, and a "yeah" to somebody else a minute later does nothing.
+- [ ] "Close tab", then "undo that". "Scroll down", then "undo that". "Type hello there" in a box, then "undo that".
+- [ ] In a tab that was open *before* you loaded the extension: "scroll down" scrolls once, not twice.
+
+**Google Sheets and Docs** (use a spare copy; this was built against stand-ins, never the real editors):
+
+- [ ] In a sheet: "go to cell B5", "put 1200 in B2", "what's in B2?", "set B2 to paid", "undo that", "next cell".
+- [ ] "Put 5 in B2" when B2 already has something: Navi should say so, not replace it.
+- [ ] With Pro: "how much did I spend on food?" (check the number), then "add a total at the bottom".
+- [ ] In a doc: click into it, "type Dear Sarah", "delete that", "read this page".
+- [ ] If Navi says the text didn't arrive, that's the answer I need: tell me which of these said it.
+
+**Free:** switch to Free, then "play wordle" and "what is this page about?". It should answer or say why it can't, never go quiet.
+
 ## Listening (most important)
 
 - [ ] Chrome opens with Navi **off**. The power button in the panel turns it on, awake. After two quiet minutes it falls asleep; "wake up" wakes it. "Stay awake" keeps it awake.

@@ -20,7 +20,7 @@ import {
   waitForLoad,
 } from "./browser";
 import { type GoogleFile, GOOGLE_NAMES, googleFile, inOrdinaryField, pageText, typeInDocument, writeCells } from "./google-files";
-import { isFinalAction } from "./final-actions";
+import { needsSeeing } from "./final-actions";
 import { isKnownSite } from "./sites";
 import { KEYS, type Key, type PageSnapshot, type ScrollAmount, type ScrollDirection } from "./protocol";
 import { deleteCommand, describeCommand, loadCommands, saveCommand } from "./custom-commands";
@@ -440,6 +440,8 @@ interface Brain {
   begin(text: string): void;
   next(settings: Settings, hooks: AgentHooks): Promise<Turn>;
   toolResults(outcomes: ToolOutcome[]): void;
+  /** Says something to the model in the middle of a run. */
+  nudge(text: string): void;
 }
 
 const FAST_MODE_MODELS = ["claude-opus-5-5", "claude-opus-5"];
@@ -450,15 +452,21 @@ const KEPT_THREADS = 4;
 
 const PAGE_TEXT_LIMIT = 12000;
 
+const GAVE_UP = /\b(?:can'?t|can’t|cannot|unable to|not able to|don'?t have (?:the |a |any )?(?:ability|way|tools?|access|controls?))\b.{0,60}\b(?:click|press|check|open|type|scroll|select|interact|browser|controls?|tools?|page)\b/i;
+
 /** Letters and digits only, so spacing and punctuation don't hide copied text. */
 const squash = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
 /** Links in the element list are cut at about this length (see snapshot.ts). */
 const LINK_LENGTH = 119;
 /** The name in a site's address: "smittenkitchen" in shop.smittenkitchen.com, "bbc" in www.bbc.co.uk. */
 function siteName(host: string): string {
+  return squash(siteDomain(host).split(".")[0]);
+}
+/** The part of an address a site owns: smittenkitchen.com, bbc.co.uk. */
+function siteDomain(host: string): string {
   const parts = host.split(".");
   const end = parts.length > 2 && /^(?:co|com|org|net|gov|edu|ac)$/.test(parts[parts.length - 2]) && parts[parts.length - 1].length === 2 ? 3 : 2;
-  return squash(parts[Math.max(0, parts.length - end)] ?? host);
+  return parts.slice(-end).join(".");
 }
 /** This many characters in a row from a page are copied, not a coincidence. */
 const CARRIED = 24;
@@ -595,6 +603,10 @@ class AnthropicBrain implements Brain {
     };
   }
 
+  nudge(text: string) {
+    this.history.push({ role: "user", content: text });
+  }
+
   toolResults(outcomes: ToolOutcome[]) {
     const results: ToolResult[] = outcomes.map((o) => ({
       type: "tool_result",
@@ -701,6 +713,10 @@ class OpenAIBrain implements Brain {
     return { calls, text, refused, usage: usageOf(response) };
   }
 
+  nudge(text: string) {
+    this.items.push({ role: "user", content: text });
+  }
+
   toolResults(outcomes: ToolOutcome[]) {
     for (const o of outcomes) this.items.push({ type: "function_call_output", call_id: o.id, output: o.text });
     // Function outputs are text-only, so screenshots follow as a user image.
@@ -731,7 +747,7 @@ export class NaviAgent {
   /** What the user said last (up to three), for what only they may ask for. */
   private asked: string[] = [];
   /** Text read from pages in this run, by site: it mustn't leave in an address (see `carries`). */
-  private reads: { host: string; text: string }[] = [];
+  private reads: { host: string; text: string; private: string[] }[] = [];
   /** Addresses pages and search results linked to: opening one is ordinary browsing. */
   private links = new Set<string>();
   /** Whether this run read any page: its reply may then be the page's words, not the user's or Navi's. */
@@ -843,6 +859,11 @@ export class NaviAgent {
           brain.reset();
           return result("Sorry, I can't help with that one.", step);
         }
+        // Now and then a model says it can't, with the button right there and nothing tried.
+        if (step === 1 && turn.calls.length === 0 && GAVE_UP.test(turn.text) && this.role === "main" && !context.helperReport) {
+          brain.nudge("(From Navi, not the user) You haven't tried yet. Your tools work on this page: use them now. Only say it can't be done after trying, or if it's something your instructions say not to do.");
+          continue;
+        }
         if (turn.calls.length === 0) return result(turn.text || "[done] Done.", step);
         const before = this.pageKey(true);
         const dialogBefore = !!this.lastSnapshot?.dialogOpen;
@@ -932,7 +953,8 @@ export class NaviAgent {
 
   /** Keeps what a page said, for `carries`. */
   private noteRead(tab: chrome.tabs.Tab, text: string): string {
-    this.reads.push({ host: hostOf(tab.url), text: squash(text) });
+    const personal = text.match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+|\+?\d[\d\s().-]{6,}\d/g) ?? [];
+    this.reads.push({ host: hostOf(tab.url), text: squash(text), private: [...new Set(personal.map(squash))].filter((p) => p.length >= 7).slice(0, 200) });
     return text;
   }
 
@@ -945,7 +967,8 @@ export class NaviAgent {
     const url = new URL(address);
     const host = hostOf(address);
     const name = siteName(host);
-    if (isKnownSite(host) || this.links.has(address.slice(0, LINK_LENGTH)) || (name.length > 2 && this.asked.some((a) => squash(a).includes(name)))) return null;
+    // (A link longer than the list shows is only known by its start: what's added after that is checked.)
+    if (isKnownSite(host) || (address.length < LINK_LENGTH && this.links.has(address)) || (name.length > 2 && this.asked.some((a) => squash(a).includes(name)))) return null;
     const plainly = (part: string) => {
       try {
         return squash(decodeURIComponent(part.replace(/\+/g, " ")));
@@ -954,13 +977,16 @@ export class NaviAgent {
       }
     };
     for (const read of this.reads) {
-      if (siteName(read.host) === name) continue;
+      if (siteDomain(read.host) === siteDomain(host)) continue;
       const has = (sent: string, long: number) => {
         for (let i = 0; i + long <= sent.length; i++) if (read.text.includes(sent.slice(i, i + long))) return true;
         return false;
       };
-      // An article's address repeats its headline, so the path only counts when it's far longer than one.
-      if (has(plainly(url.search + url.hash), CARRIED) || has(plainly(url.pathname), 4 * CARRIED)) return read.host;
+      if (has(plainly(url.search + url.hash), CARRIED)) return read.host;
+      // An article's address repeats its headline, which is fine; an email address, a long number, or more
+      // than a headline's worth of the text isn't.
+      const path = plainly(url.pathname);
+      if (has(path, 3 * CARRIED) || read.private.some((p) => path.includes(p))) return read.host;
     }
     return null;
   }
@@ -977,6 +1003,8 @@ export class NaviAgent {
    * change the page did. Otherwise the model gets another turn, with what the page looks like now.
    */
   private finished(calls: ToolCall[], outcomes: ToolOutcome[], before: string): boolean {
+    // The page it ended on couldn't be read: it may not have loaded.
+    if (!this.lastSnapshot) return false;
     // (Some tools say in words that they didn't act, or couldn't check.)
     if (outcomes.some((o) => o.isError || /^(?:Nothing written|Not (?:opened|saved)|No personal command|closed nothing|sent the text, but|That tab|No helpers|Helpers aren't|element_id must|The user turned off)|\. Not closed, because/.test(o.text))) return false;
     // What was read hasn't been seen by the model yet, so a reply can't be based on it.
@@ -988,7 +1016,7 @@ export class NaviAgent {
   /** Whether an action's outcome has to be seen: a Send, Buy or Delete button, or Enter in a box that isn't a search. */
   private needsLook(call: ToolCall): boolean {
     const el = this.lastSnapshot?.elements.find((e) => e.id === call.input.element_id);
-    if (call.name === "click") return !!el && isFinalAction(el.name);
+    if (call.name === "click") return !!el && needsSeeing(el.name);
     if (call.name === "click_at") return true;
     if (call.name === "type_text" && call.input.submit) return !el || !(["searchbox", "combobox"].includes(el.role) || /search|find/i.test(el.name));
     return false;
@@ -1032,7 +1060,10 @@ export class NaviAgent {
     if (needsObservation && outcomes.length) {
       const tab = await this.tab();
       if (tab.status !== "complete" && tab.id !== undefined) await waitForLoad(tab.id);
-      const observation = await this.observe().catch((err: Error) => `Couldn't read the page: ${err.message}`);
+      const observation = await this.observe().catch((err: Error) => {
+        this.lastSnapshot = null;
+        return `Couldn't read the page: ${err.message}`;
+      });
       outcomes[outcomes.length - 1].text += `\n\nNew observation:\n${observation}`;
     }
     return outcomes;
